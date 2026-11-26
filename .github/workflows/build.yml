@@ -1,0 +1,35 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Restore
+        run: dotnet restore OpenWire.sln
+
+      - name: Build
+        run: dotnet build OpenWire.sln -c Release --no-restore
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenWire-build
+          path: |
+            src/OpenWire.Service/bin/Release/net9.0-windows/OpenWire.Service.exe
+            src/OpenWire.App/bin/Release/net9.0-windows/OpenWire.App.exe
+          if-no-files-found: warn

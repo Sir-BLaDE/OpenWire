@@ -1,0 +1,264 @@
+AC	Ascension Island	阿森松岛	阿森松島	Isla de la Ascensión
+AD	Andorra	安道尔	安道爾	Andorra
+AE	United Arab Emirates	阿拉伯联合酋长国	阿拉伯聯合大公國	Emiratos Árabes Unidos
+AF	Afghanistan	阿富汗	阿富汗	Afganistán
+AG	Antigua & Barbuda	安提瓜和巴布达	安地卡及巴布達	Antigua y Barbuda
+AI	Anguilla	安圭拉	安奎拉	Anguila
+AL	Albania	阿尔巴尼亚	阿爾巴尼亞	Albania
+AM	Armenia	亚美尼亚	亞美尼亞	Armenia
+AO	Angola	安哥拉	安哥拉	Angola
+AQ	Antarctica	南极洲	南極洲	Antártida
+AR	Argentina	阿根廷	阿根廷	Argentina
+AS	American Samoa	美属萨摩亚	美屬薩摩亞	Samoa Americana
+AT	Austria	奥地利	奧地利	Austria
+AU	Australia	澳大利亚	澳洲	Australia
+AW	Aruba	阿鲁巴	荷屬阿魯巴	Aruba
+AX	Åland Islands	奥兰群岛	奧蘭群島	Islas Aland
+AZ	Azerbaijan	阿塞拜疆	亞塞拜然	Azerbaiyán
+BA	Bosnia & Herzegovina	波斯尼亚和黑塞哥维那	波士尼亞與赫塞哥維納	Bosnia y Herzegovina
+BB	Barbados	巴巴多斯	巴貝多	Barbados
+BD	Bangladesh	孟加拉国	孟加拉	Bangladés
+BE	Belgium	比利时	比利時	Bélgica
+BF	Burkina Faso	布基纳法索	布吉納法索	Burkina Faso
+BG	Bulgaria	保加利亚	保加利亞	Bulgaria
+BH	Bahrain	巴林	巴林	Baréin
+BI	Burundi	布隆迪	蒲隆地	Burundi
+BJ	Benin	贝宁	貝南	Benín
+BL	St. Barthélemy	圣巴泰勒米	聖巴瑟米	San Bartolomé
+BM	Bermuda	百慕大	百慕達	Bermudas
+BN	Brunei	文莱	汶萊	Brunéi
+BO	Bolivia	玻利维亚	玻利維亞	Bolivia
+BQ	Caribbean Netherlands	荷属加勒比区	荷蘭加勒比區	Caribe neerlandés
+BR	Brazil	巴西	巴西	Brasil
+BS	Bahamas	巴哈马	巴哈馬	Bahamas
+BT	Bhutan	不丹	不丹	Bután
+BV	Bouvet Island	布韦岛	布威島	Isla Bouvet
+BW	Botswana	博茨瓦纳	波札那	Botsuana
+BY	Belarus	白俄罗斯	白俄羅斯	Bielorrusia
+BZ	Belize	伯利兹	貝里斯	Belice
+CA	Canada	加拿大	加拿大	Canadá
+CC	Cocos (Keeling) Islands	科科斯（基林）群岛	科克斯（基靈）群島	Islas Cocos
+CD	Congo - Kinshasa	刚果（金）	剛果（金夏沙）	República Democrática del Congo
+CF	Central African Republic	中非共和国	中非共和國	República Centroafricana
+CG	Congo - Brazzaville	刚果（布）	剛果（布拉薩）	Congo
+CH	Switzerland	瑞士	瑞士	Suiza
+CI	Côte d’Ivoire	科特迪瓦	象牙海岸	Côte d’Ivoire
+CK	Cook Islands	库克群岛	庫克群島	Islas Cook
+CL	Chile	智利	智利	Chile
+CM	Cameroon	喀麦隆	喀麥隆	Camerún
+CN	China	中国	中國	China
+CO	Colombia	哥伦比亚	哥倫比亞	Colombia
+CP	Clipperton Island	克利珀顿岛	克里派頓島	Isla Clipperton
+CQ	Sark		Sark	Sark
+CR	Costa Rica	哥斯达黎加	哥斯大黎加	Costa Rica
+CU	Cuba	古巴	古巴	Cuba
+CV	Cape Verde	佛得角	維德角	Cabo Verde
+CW	Curaçao	库拉索	庫拉索	Curazao
+CX	Christmas Island	圣诞岛	聖誕島	Isla de Navidad
+CY	Cyprus	塞浦路斯	賽普勒斯	Chipre
+CZ	Czechia	捷克	捷克	Chequia
+DE	Germany	德国	德國	Alemania
+DG	Diego Garcia	迪戈加西亚岛	迪亞哥加西亞島	Diego García
+DJ	Djibouti	吉布提	吉布地	Yibuti
+DK	Denmark	丹麦	丹麥	Dinamarca
+DM	Dominica	多米尼克	多米尼克	Dominica
+DO	Dominican Republic	多米尼加共和国	多明尼加共和國	República Dominicana
+DZ	Algeria	阿尔及利亚	阿爾及利亞	Argelia
+EA	Ceuta & Melilla	休达及梅利利亚	休達與梅利利亞	Ceuta y Melilla
+EC	Ecuador	厄瓜多尔	厄瓜多	Ecuador
+EE	Estonia	爱沙尼亚	愛沙尼亞	Estonia
+EG	Egypt	埃及	埃及	Egipto
+EH	Western Sahara	西撒哈拉	西撒哈拉	Sáhara Occidental
+ER	Eritrea	厄立特里亚	厄利垂亞	Eritrea
+ES	Spain	西班牙	西班牙	España
+ET	Ethiopia	埃塞俄比亚	衣索比亞	Etiopía
+EU	European Union	欧盟	歐盟	Unión Europea
+EZ	Eurozone	欧元区	歐元區	zona del euro
+FI	Finland	芬兰	芬蘭	Finlandia
+FJ	Fiji	斐济	斐濟	Fiyi
+FK	Falkland Islands	福克兰群岛	福克蘭群島	Islas Malvinas
+FM	Micronesia	密克罗尼西亚	密克羅尼西亞	Micronesia
+FO	Faroe Islands	法罗群岛	法羅群島	Islas Feroe
+FR	France	法国	法國	Francia
+GA	Gabon	加蓬	加彭	Gabón
+GB	United Kingdom	英国	英國	Reino Unido
+GD	Grenada	格林纳达	格瑞那達	Granada
+GE	Georgia	格鲁吉亚	喬治亞	Georgia
+GF	French Guiana	法属圭亚那	法屬圭亞那	Guayana Francesa
+GG	Guernsey	根西岛	根息	Guernesey
+GH	Ghana	加纳	迦納	Ghana
+GI	Gibraltar	直布罗陀	直布羅陀	Gibraltar
+GL	Greenland	格陵兰	格陵蘭	Groenlandia
+GM	Gambia	冈比亚	甘比亞	Gambia
+GN	Guinea	几内亚	幾內亞	Guinea
+GP	Guadeloupe	瓜德罗普	瓜地洛普	Guadalupe
+GQ	Equatorial Guinea	赤道几内亚	赤道幾內亞	Guinea Ecuatorial
+GR	Greece	希腊	希臘	Grecia
+GS	South Georgia & South Sandwich Islands	南乔治亚和南桑威奇群岛	南喬治亞與南三明治群島	Islas Georgia del Sur y Sandwich del Sur
+GT	Guatemala	危地马拉	瓜地馬拉	Guatemala
+GU	Guam	关岛	關島	Guam
+GW	Guinea-Bissau	几内亚比绍	幾內亞比索	Guinea-Bisáu
+GY	Guyana	圭亚那	蓋亞那	Guyana
+HK	Hong Kong	香港	香港	RAE de Hong Kong (China)
+HM	Heard & McDonald Islands	赫德岛和麦克唐纳群岛	赫德島及麥唐納群島	Islas Heard y McDonald
+HN	Honduras	洪都拉斯	宏都拉斯	Honduras
+HR	Croatia	克罗地亚	克羅埃西亞	Croacia
+HT	Haiti	海地	海地	Haití
+HU	Hungary	匈牙利	匈牙利	Hungría
+IC	Canary Islands	加纳利群岛	加那利群島	Canarias
+ID	Indonesia	印度尼西亚	印尼	Indonesia
+IE	Ireland	爱尔兰	愛爾蘭	Irlanda
+IL	Israel	以色列	以色列	Israel
+IM	Isle of Man	马恩岛	曼島	Isla de Man
+IN	India	印度	印度	India
+IO	British Indian Ocean Territory	英属印度洋领地	英屬印度洋領地	Territorio Británico del Océano Índico
+IQ	Iraq	伊拉克	伊拉克	Irak
+IR	Iran	伊朗	伊朗	Irán
+IS	Iceland	冰岛	冰島	Islandia
+IT	Italy	意大利	義大利	Italia
+JE	Jersey	泽西岛	澤西島	Jersey
+JM	Jamaica	牙买加	牙買加	Jamaica
+JO	Jordan	约旦	約旦	Jordania
+JP	Japan	日本	日本	Japón
+KE	Kenya	肯尼亚	肯亞	Kenia
+KG	Kyrgyzstan	吉尔吉斯斯坦	吉爾吉斯	Kirguistán
+KH	Cambodia	柬埔寨	柬埔寨	Camboya
+KI	Kiribati	基里巴斯	吉里巴斯	Kiribati
+KM	Comoros	科摩罗	葛摩	Comoras
+KN	St. Kitts & Nevis	圣基茨和尼维斯	聖克里斯多福及尼維斯	San Cristóbal y Nieves
+KP	North Korea	朝鲜	北韓	Corea del Norte
+KR	South Korea	韩国	南韓	Corea del Sur
+KW	Kuwait	科威特	科威特	Kuwait
+KY	Cayman Islands	开曼群岛	開曼群島	Islas Caimán
+KZ	Kazakhstan	哈萨克斯坦	哈薩克	Kazajistán
+LA	Laos	老挝	寮國	Laos
+LB	Lebanon	黎巴嫩	黎巴嫩	Líbano
+LC	St. Lucia	圣卢西亚	聖露西亞	Santa Lucía
+LI	Liechtenstein	列支敦士登	列支敦斯登	Liechtenstein
+LK	Sri Lanka	斯里兰卡	斯里蘭卡	Sri Lanka
+LR	Liberia	利比里亚	賴比瑞亞	Liberia
+LS	Lesotho	莱索托	賴索托	Lesoto
+LT	Lithuania	立陶宛	立陶宛	Lituania
+LU	Luxembourg	卢森堡	盧森堡	Luxemburgo
+LV	Latvia	拉脱维亚	拉脫維亞	Letonia
+LY	Libya	利比亚	利比亞	Libia
+MA	Morocco	摩洛哥	摩洛哥	Marruecos
+MC	Monaco	摩纳哥	摩納哥	Mónaco
+MD	Moldova	摩尔多瓦	摩爾多瓦	Moldavia
+ME	Montenegro	黑山	蒙特內哥羅	Montenegro
+MF	St. Martin	法属圣马丁	法屬聖馬丁	San Martín
+MG	Madagascar	马达加斯加	馬達加斯加	Madagascar
+MH	Marshall Islands	马绍尔群岛	馬紹爾群島	Islas Marshall
+MK	North Macedonia	北马其顿	北馬其頓	Macedonia del Norte
+ML	Mali	马里	馬利	Mali
+MM	Myanmar (Burma)	缅甸	緬甸	Myanmar (Birmania)
+MN	Mongolia	蒙古	蒙古	Mongolia
+MO	Macao	澳门	澳門	RAE de Macao (China)
+MP	Northern Mariana Islands	北马里亚纳群岛	北馬利安納群島	Islas Marianas del Norte
+MQ	Martinique	马提尼克	馬丁尼克	Martinica
+MR	Mauritania	毛里塔尼亚	茅利塔尼亞	Mauritania
+MS	Montserrat	蒙特塞拉特	蒙哲臘	Montserrat
+MT	Malta	马耳他	馬爾他	Malta
+MU	Mauritius	毛里求斯	模里西斯	Mauricio
+MV	Maldives	马尔代夫	馬爾地夫	Maldivas
+MW	Malawi	马拉维	馬拉威	Malaui
+MX	Mexico	墨西哥	墨西哥	México
+MY	Malaysia	马来西亚	馬來西亞	Malasia
+MZ	Mozambique	莫桑比克	莫三比克	Mozambique
+NA	Namibia	纳米比亚	納米比亞	Namibia
+NC	New Caledonia	新喀里多尼亚	新喀里多尼亞	Nueva Caledonia
+NE	Niger	尼日尔	尼日	Níger
+NF	Norfolk Island	诺福克岛	諾福克島	Isla Norfolk
+NG	Nigeria	尼日利亚	奈及利亞	Nigeria
+NI	Nicaragua	尼加拉瓜	尼加拉瓜	Nicaragua
+NL	Netherlands	荷兰	荷蘭	Países Bajos
+NO	Norway	挪威	挪威	Noruega
+NP	Nepal	尼泊尔	尼泊爾	Nepal
+NR	Nauru	瑙鲁	諾魯	Nauru
+NU	Niue	纽埃	紐埃島	Niue
+NZ	New Zealand	新西兰	紐西蘭	Nueva Zelanda
+OM	Oman	阿曼	阿曼	Omán
+PA	Panama	巴拿马	巴拿馬	Panamá
+PE	Peru	秘鲁	秘魯	Perú
+PF	French Polynesia	法属波利尼西亚	法屬玻里尼西亞	Polinesia Francesa
+PG	Papua New Guinea	巴布亚新几内亚	巴布亞紐幾內亞	Papúa Nueva Guinea
+PH	Philippines	菲律宾	菲律賓	Filipinas
+PK	Pakistan	巴基斯坦	巴基斯坦	Pakistán
+PL	Poland	波兰	波蘭	Polonia
+PM	St. Pierre & Miquelon	圣皮埃尔和密克隆群岛	聖皮埃與密克隆群島	San Pedro y Miquelón
+PN	Pitcairn Islands	皮特凯恩群岛	皮特肯群島	Islas Pitcairn
+PR	Puerto Rico	波多黎各	波多黎各	Puerto Rico
+PS	Palestinian Territories	巴勒斯坦领土	巴勒斯坦自治區	Territorios Palestinos
+PT	Portugal	葡萄牙	葡萄牙	Portugal
+PW	Palau	帕劳	帛琉	Palaos
+PY	Paraguay	巴拉圭	巴拉圭	Paraguay
+QA	Qatar	卡塔尔	卡達	Catar
+QO	Outlying Oceania	大洋洲边远群岛	大洋洲邊疆群島	Territorios alejados de Oceanía
+RE	Réunion	留尼汪	留尼旺	Reunión
+RO	Romania	罗马尼亚	羅馬尼亞	Rumanía
+RS	Serbia	塞尔维亚	塞爾維亞	Serbia
+RU	Russia	俄罗斯	俄羅斯	Rusia
+RW	Rwanda	卢旺达	盧安達	Ruanda
+SA	Saudi Arabia	沙特阿拉伯	沙烏地阿拉伯	Arabia Saudí
+SB	Solomon Islands	所罗门群岛	索羅門群島	Islas Salomón
+SC	Seychelles	塞舌尔	塞席爾	Seychelles
+SD	Sudan	苏丹	蘇丹	Sudán
+SE	Sweden	瑞典	瑞典	Suecia
+SG	Singapore	新加坡	新加坡	Singapur
+SH	St. Helena	圣赫勒拿	聖赫勒拿島	Santa Elena
+SI	Slovenia	斯洛文尼亚	斯洛維尼亞	Eslovenia
+SJ	Svalbard & Jan Mayen	斯瓦尔巴和扬马延	挪威屬斯瓦巴及尖棉	Svalbard y Jan Mayen
+SK	Slovakia	斯洛伐克	斯洛伐克	Eslovaquia
+SL	Sierra Leone	塞拉利昂	獅子山	Sierra Leona
+SM	San Marino	圣马力诺	聖馬利諾	San Marino
+SN	Senegal	塞内加尔	塞內加爾	Senegal
+SO	Somalia	索马里	索馬利亞	Somalia
+SR	Suriname	苏里南	蘇利南	Surinam
+SS	South Sudan	南苏丹	南蘇丹	Sudán del Sur
+ST	São Tomé & Príncipe	圣多美和普林西比	聖多美普林西比	Santo Tomé y Príncipe
+SV	El Salvador	萨尔瓦多	薩爾瓦多	El Salvador
+SX	Sint Maarten	荷属圣马丁	荷屬聖馬丁	Sint Maarten
+SY	Syria	叙利亚	敘利亞	Siria
+SZ	Eswatini	斯威士兰	史瓦帝尼	Esuatini
+TA	Tristan da Cunha	特里斯坦-达库尼亚群岛	特里斯坦達庫尼亞群島	Tristán de Acuña
+TC	Turks & Caicos Islands	特克斯和凯科斯群岛	土克斯及開科斯群島	Islas Turcas y Caicos
+TD	Chad	乍得	查德	Chad
+TF	French Southern Territories	法属南部领地	法屬南部屬地	Territorios Australes Franceses
+TG	Togo	多哥	多哥	Togo
+TH	Thailand	泰国	泰國	Tailandia
+TJ	Tajikistan	塔吉克斯坦	塔吉克	Tayikistán
+TK	Tokelau	托克劳	托克勞群島	Tokelau
+TL	Timor-Leste	东帝汶	東帝汶	Timor-Leste
+TM	Turkmenistan	土库曼斯坦	土庫曼	Turkmenistán
+TN	Tunisia	突尼斯	突尼西亞	Túnez
+TO	Tonga	汤加	東加	Tonga
+TR	Türkiye	土耳其	土耳其	Turquía
+TT	Trinidad & Tobago	特立尼达和多巴哥	千里達及托巴哥	Trinidad y Tobago
+TV	Tuvalu	图瓦卢	吐瓦魯	Tuvalu
+TW	Taiwan	台湾	台灣	Taiwán
+TZ	Tanzania	坦桑尼亚	坦尚尼亞	Tanzania
+UA	Ukraine	乌克兰	烏克蘭	Ucrania
+UG	Uganda	乌干达	烏干達	Uganda
+UM	U.S. Outlying Islands	美国本土外小岛屿	美國本土外小島嶼	Islas menores alejadas de EE. UU.
+UN	United Nations	联合国	聯合國	Naciones Unidas
+US	United States	美国	美國	Estados Unidos
+UY	Uruguay	乌拉圭	烏拉圭	Uruguay
+UZ	Uzbekistan	乌兹别克斯坦	烏茲別克	Uzbekistán
+VA	Vatican City	梵蒂冈	梵蒂岡	Ciudad del Vaticano
+VC	St. Vincent & Grenadines	圣文森特和格林纳丁斯	聖文森及格瑞那丁	San Vicente y las Granadinas
+VE	Venezuela	委内瑞拉	委內瑞拉	Venezuela
+VG	British Virgin Islands	英属维尔京群岛	英屬維京群島	Islas Vírgenes Británicas
+VI	U.S. Virgin Islands	美属维尔京群岛	美屬維京群島	Islas Vírgenes de EE. UU.
+VN	Vietnam	越南	越南	Vietnam
+VU	Vanuatu	瓦努阿图	萬那杜	Vanuatu
+WF	Wallis & Futuna	瓦利斯和富图纳	瓦利斯群島和富圖那群島	Wallis y Futuna
+WS	Samoa	萨摩亚	薩摩亞	Samoa
+XA	Pseudo-Accents	伪地区	偽區域	Pseudoacentos
+XB	Pseudo-Bidi	伪双向语言地区	偽比迪	Pseudobidi
+XK	Kosovo	科索沃	科索沃	Kosovo
+YE	Yemen	也门	葉門	Yemen
+YT	Mayotte	马约特	馬約特島	Mayotte
+ZA	South Africa	南非	南非	Sudáfrica
+ZM	Zambia	赞比亚	尚比亞	Zambia
+ZW	Zimbabwe	津巴布韦	辛巴威	Zimbabue
+ZZ	Unknown Region	未知地区	未知區域	Región desconocida

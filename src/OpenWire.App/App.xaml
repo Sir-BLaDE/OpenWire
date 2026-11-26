@@ -1,0 +1,33 @@
+<Application x:Class="OpenWire.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OpenWire.App"
+             xmlns:util="clr-namespace:OpenWire.App.Util">
+    <Application.Resources>
+        <!-- The theme skin dictionaries (SketchAssets + Skin.* + Controls + Lists) are
+             merged in code at startup (App.OnStartup → ThemeManager.Apply) so the user's
+             chosen skin loads first. Only the shared converters live here. -->
+        <ResourceDictionary>
+            <util:EnumMatchConverter x:Key="EnumMatch" />
+            <util:EnumVisibilityConverter x:Key="EnumVis" />
+            <util:BytesConverter x:Key="Bytes" />
+            <util:RateConverter x:Key="Rate" />
+            <util:BoolToVisibilityConverter x:Key="BoolVis" />
+            <util:ZeroToCollapsedConverter x:Key="ZeroVis" />
+            <util:FirewallStatusBrushConverter x:Key="FwBrush" />
+            <util:SeverityBrushConverter x:Key="SevBrush" />
+            <util:DeviceKindGlyphConverter x:Key="DevGlyph" />
+            <util:LocalTimeConverter x:Key="LocalTime" />
+            <util:DayGroupConverter x:Key="DayGroup" />
+            <util:FractionWidthConverter x:Key="FracW" />
+            <util:IconLoader x:Key="AppIcon" />
+            <util:CountryFlagConverter x:Key="Flag" />
+            <util:ReputationBrushConverter x:Key="RepBrush" />
+            <util:AnomalyKindGlyphConverter x:Key="AnomGlyph" />
+            <util:SortArrowConverter x:Key="SortArrow" />
+            <util:CountryNameConverter x:Key="CountryName" />
+            <util:CountryDisplayNameConverter x:Key="CountryDisplay" />
+            <util:ColumnHideConverter x:Key="ColHide" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
