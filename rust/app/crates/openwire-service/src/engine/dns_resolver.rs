@@ -182,7 +182,7 @@ extern "system" {
 
 const NI_NAMEREQD: i32 = 0x4;
 
-fn reverse_lookup(ip: &str) -> Option<String> {
+pub(crate) fn reverse_lookup(ip: &str) -> Option<String> {
     static WSA_INIT: std::sync::Once = std::sync::Once::new();
     WSA_INIT.call_once(|| unsafe {
         let mut data = vec![0u8; 512];

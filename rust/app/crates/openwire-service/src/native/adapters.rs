@@ -25,6 +25,10 @@ const ADDR_IF_INDEX: usize = 4;
 const ADDR_NEXT: usize = 8;
 const ADDR_ADAPTER_NAME: usize = 16;
 const ADDR_FRIENDLY_NAME: usize = 72;
+const ADDR_FIRST_UNICAST: usize = 24;
+const ADDR_FIRST_DNS: usize = 48;
+const ADDR_PHYSICAL: usize = 80;
+const ADDR_PHYSICAL_LEN: usize = 88;
 const ADDR_IF_TYPE: usize = 100;
 const ADDR_OPER_STATUS: usize = 104;
 const ADDR_FIRST_GATEWAY: usize = 208;
@@ -42,6 +46,9 @@ pub struct AdapterInfo {
     pub if_type: i64,
     pub oper_status: i64,
     pub gateways_ipv4: Vec<Ipv4Addr>,
+    pub unicast_ipv4: Vec<Ipv4Addr>,
+    pub dns_servers: Vec<String>,
+    pub physical_address: Option<[u8; 6]>,
 }
 
 fn read_u32(buffer: &[u8], offset: usize) -> u32 {
@@ -116,6 +123,29 @@ fn parse_gateways(buffer: &[u8], base: usize) -> Vec<Ipv4Addr> {
     out
 }
 
+fn parse_address_list(first_ptr: usize) -> Vec<std::net::IpAddr> {
+    let mut out = Vec::new();
+    let mut node = first_ptr;
+    let mut guard = 0;
+    while node != 0 && guard < 64 {
+        guard += 1;
+        let next = unsafe { std::ptr::read((node + 8) as *const usize) };
+        let sockaddr_ptr = unsafe { std::ptr::read((node + 16) as *const usize) };
+        if sockaddr_ptr != 0 {
+            let family = unsafe { u16::from_ne_bytes(std::ptr::read(sockaddr_ptr as *const [u8; 2])) };
+            if family == 2 {
+                let octets: [u8; 4] = unsafe { std::ptr::read((sockaddr_ptr + 4) as *const [u8; 4]) };
+                out.push(std::net::IpAddr::V4(Ipv4Addr::from(octets)));
+            } else if family == 23 {
+                let octets: [u8; 16] = unsafe { std::ptr::read((sockaddr_ptr + 8) as *const [u8; 16]) };
+                out.push(std::net::IpAddr::V6(std::net::Ipv6Addr::from(octets)));
+            }
+        }
+        node = next;
+    }
+    out
+}
+
 /// Enumerate adapters with friendly name, type, status and IPv4 gateways
 /// (the subset of `NetworkInterface.GetAllNetworkInterfaces` OpenWire uses).
 pub fn get_adapters() -> Vec<AdapterInfo> {
@@ -166,6 +196,28 @@ pub fn get_adapters() -> Vec<AdapterInfo> {
             if_type: read_u32(&buffer, offset + ADDR_IF_TYPE) as i64,
             oper_status: read_u32(&buffer, offset + ADDR_OPER_STATUS) as i64,
             gateways_ipv4: parse_gateways(&buffer, offset),
+            unicast_ipv4: parse_address_list(read_usize(&buffer, offset + ADDR_FIRST_UNICAST))
+                .into_iter()
+                .filter_map(|a| match a {
+                    std::net::IpAddr::V4(v4) => Some(v4),
+                    _ => None,
+                })
+                .collect(),
+            dns_servers: parse_address_list(read_usize(&buffer, offset + ADDR_FIRST_DNS))
+                .iter()
+                .map(|a| a.to_string())
+                .collect(),
+            physical_address: {
+                let len = read_u32(&buffer, offset + ADDR_PHYSICAL_LEN);
+                if len == 6 {
+                    let bytes: [u8; 6] = buffer[offset + ADDR_PHYSICAL..offset + ADDR_PHYSICAL + 6]
+                        .try_into()
+                        .unwrap();
+                    Some(bytes)
+                } else {
+                    None
+                }
+            },
         });
         if next_offset == 0 {
             break;
