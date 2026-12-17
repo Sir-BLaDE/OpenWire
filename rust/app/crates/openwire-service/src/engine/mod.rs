@@ -1,5 +1,6 @@
 pub mod alert_engine;
 pub mod connection_enumerator;
+pub mod dns_resolver;
 pub mod etw_counters;
 pub mod geo_ip_resolver;
 pub mod interface_traffic_monitor;
