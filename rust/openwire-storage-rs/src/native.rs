@@ -351,9 +351,11 @@ fn absolutize(path: &str) -> Result<PathBuf, String> {
         }
     }
     // If no root was seen (e.g. "a:b:c" where `a:` is a prefix but no `\`),
-    // mimic C# Path.GetFullPath behaviour: the drive prefix itself is the root.
+    // C# Path.GetFullPath resolves against the current directory and the
+    // resulting path never resolves — C# throws IOException. Mimic by
+    // returning an empty path so callers fail with the same error class.
     if !seen_root {
-        let _ = out;
+        return Ok(PathBuf::new());
     }
     Ok(out)
 }
