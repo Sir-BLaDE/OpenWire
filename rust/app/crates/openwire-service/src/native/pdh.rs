@@ -4,12 +4,6 @@ use std::ffi::c_void;
 extern "system" {
     fn PdhOpenQueryW(data_source: *const u16, user_data: usize, query: *mut *mut c_void) -> u32;
     fn PdhCloseQuery(query: *mut c_void) -> u32;
-    fn PdhAddCounterW(
-        query: *mut c_void,
-        full_path: *const u16,
-        user_data: usize,
-        counter: *mut *mut c_void,
-    ) -> u32;
     fn PdhAddEnglishCounterW(
         query: *mut c_void,
         full_path: *const u16,
@@ -30,13 +24,6 @@ extern "system" {
         buffer_size: *mut u32,
         count: *mut u32,
         items: *mut u8,
-    ) -> u32;
-    fn PdhExpandWildcardPathW(
-        data_source: *const u16,
-        path: *const u16,
-        buffer: *mut u16,
-        buffer_len: *mut u32,
-        flags: u32,
     ) -> u32;
 }
 

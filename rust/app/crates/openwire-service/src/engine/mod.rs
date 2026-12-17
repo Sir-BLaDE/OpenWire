@@ -7,6 +7,7 @@ pub mod hardware_inventory;
 pub mod interface_traffic_monitor;
 pub mod local_address;
 pub mod network_identity;
+pub mod process_resource_monitor;
 pub mod process_resolver;
 pub mod anomaly_detector;
 pub mod blocklist_matcher;

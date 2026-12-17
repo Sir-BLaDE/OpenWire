@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::ffi::c_void;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::IpAddr;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -253,6 +253,7 @@ mod tests {
 
     #[test]
     fn reverse_lookup_localhost_name() {
+        use std::net::{Ipv4Addr, Ipv6Addr};
         let _ = reverse_lookup("127.0.0.1");
         let _ = reverse_lookup("not-an-ip");
         let _ = Ipv4Addr::LOCALHOST;
