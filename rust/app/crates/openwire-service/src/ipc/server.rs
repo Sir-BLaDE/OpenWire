@@ -107,6 +107,8 @@ pub struct Inner {
     accept_thread: Mutex<Option<std::thread::JoinHandle<()>>>,
     handler_threads: Mutex<Vec<std::thread::JoinHandle<()>>>,
     first_instance_claimed: AtomicBool,
+    current_user_not_elevated: bool,
+    current_sid: Option<String>,
 }
 
 /// Named-pipe IPC server exposing the engine to UI clients, with per-client
@@ -149,6 +151,10 @@ impl IpcServer {
             accept_thread: Mutex::new(None),
             handler_threads: Mutex::new(Vec::new()),
             first_instance_claimed: AtomicBool::new(false),
+            current_user_not_elevated: crate::native::security::current_user()
+                .map(|(_, elevated)| !elevated)
+                .unwrap_or(false),
+            current_sid: crate::native::security::current_user().map(|(sid, _)| sid),
         });
         let event_inner = inner.clone();
         engine.subscribe(Arc::new(move |msg| {
@@ -197,7 +203,13 @@ impl Inner {
     fn accept_loop(self: &Arc<Self>) {
         while !self.disposed.load(Ordering::Relaxed) {
             let first = !self.first_instance_claimed.swap(true, Ordering::Relaxed);
-            let server = match PipeServer::create(PIPE_NAME, first) {
+            let server = match PipeServer::create_secured(
+                PIPE_NAME,
+                first,
+                &self.authorized_sid,
+                self.current_user_not_elevated,
+                self.current_sid.as_deref(),
+            ) {
                 Ok(server) => server,
                 Err(ex) => {
                     if first {

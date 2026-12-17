@@ -6,6 +6,7 @@ pub mod iphlpapi;
 pub mod network_list;
 pub mod pdh;
 pub mod process_info;
+pub mod security;
 pub mod process;
 pub mod registry;
 pub mod version_info;

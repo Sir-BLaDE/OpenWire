@@ -219,7 +219,7 @@ fn sid_to_string(bytes: &[u8]) -> Option<String> {
     let authority = bytes[2..8].iter().fold(0u64, |acc, b| (acc << 8) | *b as u64);
     let mut out = format!("S-{revision}-{authority}");
     for i in 0..count {
-        let sub = u32::from_be_bytes(bytes[8 + i * 4..12 + i * 4].try_into().unwrap());
+        let sub = u32::from_le_bytes(bytes[8 + i * 4..12 + i * 4].try_into().unwrap());
         out.push_str(&format!("-{sub}"));
     }
     Some(out)
@@ -304,14 +304,19 @@ mod tests {
         let info = try_get_process_info(std::process::id() as i64).expect("own identity");
         assert!(info.image_path.to_lowercase().ends_with(".exe"), "{info:?}");
         assert!(info.user_sid.starts_with("S-1-5-"), "{info:?}");
+        // Domain/user SIDs are S-1-5-21-<a>-<b>-<c>-<rid>: guards against
+        // byte-swapped sub-authority parsing.
+        let parts: Vec<&str> = info.user_sid.split('-').collect();
+        assert_eq!(parts.len(), 8, "{info:?}");
+        assert_eq!(parts[3], "21", "{info:?}");
         assert!(!info.user_name.is_empty());
     }
 
     #[test]
     fn sid_roundtrip_and_paths() {
-        // S-1-5-32-544 (Administrators)
+        // S-1-5-32-544 (Administrators); sub-authorities are little-endian.
         let bytes: [u8; 16] = [
-            1, 2, 0, 0, 0, 0, 0, 5, 0, 0, 0, 32, 0, 0, 2, 32,
+            1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 32, 2, 0, 0,
         ];
         assert_eq!(sid_to_string(&bytes).unwrap(), "S-1-5-32-544");
         assert!(paths_equal(r"C:\Apps\..\Apps\chrome.exe", "c:/apps/chrome.exe"));

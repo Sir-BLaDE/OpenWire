@@ -1,13 +1,9 @@
 use std::path::{Component, Path, PathBuf};
 
-/// Validates local storage paths. Port of the path-validation half of
-/// `StorageSecurity.cs`.
-///
-/// TODO(wave2-acl): applying the private Windows DACL (SYSTEM + Administrators
-/// FullControl, inheritance off, current user when non-elevated) via
-/// `windows` crate `SetNamedSecurityInfoW` is not wired yet; `ensure_private_*`
-/// currently validates paths and creates directories only. See
-/// `rust/research/storage-security-dpapi.md`.
+/// Validates local storage paths and applies a private Windows DACL.
+/// Port of `StorageSecurity.cs` (DACL via `native::security`, SYSTEM +
+/// Administrators FullControl, inheritance off, current user when
+/// non-elevated; fail-closed on error like the C#).
 
 fn absolutize(path: &str) -> Result<PathBuf, String> {
     let trimmed = path.trim();
@@ -104,6 +100,7 @@ pub fn ensure_private_directory(path: &Path) -> Result<PathBuf, String> {
     let full = normalize_local_directory(&path.to_string_lossy())?;
     std::fs::create_dir_all(&full).map_err(|e| e.to_string())?;
     reject_existing_reparse_points(&full, &root_of(&full))?;
+    crate::native::security::apply_private_dacl(&full, true)?;
     Ok(full)
 }
 
@@ -120,8 +117,8 @@ pub fn ensure_private_file(path: &Path) -> Result<(), String> {
     if !path.exists() {
         return Ok(());
     }
-    reject_reparse_file(path)
-    // TODO(wave2-acl): apply private DACL via SetNamedSecurityInfoW.
+    reject_reparse_file(path)?;
+    crate::native::security::apply_private_dacl(path, false)
 }
 
 fn random_hex32() -> String {

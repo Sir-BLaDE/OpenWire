@@ -221,18 +221,44 @@ fn pipe_path(name: &str) -> Vec<u16> {
         .collect()
 }
 
-/// One created server pipe instance. TODO(wave3-acl): the production pipe
-/// carries a custom security descriptor (deny Network, authorized-user
-/// ReadWrite, Administrators/SYSTEM FullControl) like `IpcTransport.cs`;
-/// this first cut uses the default DACL plus the first-instance flag so a
-/// squatting process fails closed. See `rust/research/storage-security-dpapi.md`
-/// for the shared DACL-builder plan.
+/// One created server pipe instance. `create_secured` carries the custom
+/// security descriptor from `IpcTransport.cs` (deny Network, authorized-user
+/// ReadWrite, Administrators/SYSTEM FullControl); `create` uses the default
+/// DACL (tests only).
 pub struct PipeServer {
     io: PipeIo,
+    // Kept alive for the pipe's lifetime; the kernel copies the SD at
+    // creation, but holding it costs nothing and removes any doubt.
+    #[allow(dead_code)]
+    security_descriptor: Vec<u8>,
 }
 
 impl PipeServer {
     pub fn create(name: &str, first_instance: bool) -> Result<Self, String> {
+        Self::create_with_security(name, first_instance, None)
+    }
+
+    pub fn create_secured(
+        name: &str,
+        first_instance: bool,
+        authorized_user_sid: &str,
+        include_current_user: bool,
+        current_sid: Option<&str>,
+    ) -> Result<Self, String> {
+        let aces = crate::native::security::pipe_aces(
+            include_current_user,
+            current_sid,
+            authorized_user_sid,
+        );
+        let sd = crate::native::security::build_security_descriptor(&aces)?;
+        Self::create_with_security(name, first_instance, Some(sd))
+    }
+
+    pub fn create_with_security(
+        name: &str,
+        first_instance: bool,
+        security_descriptor: Option<Vec<u8>>,
+    ) -> Result<Self, String> {
         let wide = pipe_path(name);
         // FILE_FLAG_OVERLAPPED (like the C# PipeOptions.Asynchronous) so a
         // pending synchronous read on one half does not serialize/block a
@@ -241,6 +267,16 @@ impl PipeServer {
         if first_instance {
             open_mode |= FILE_FLAG_FIRST_PIPE_INSTANCE;
         }
+        // SECURITY_ATTRIBUTES (24 bytes x64): nLength, padding,
+        // lpSecurityDescriptor, bInheritHandle.
+        let mut attributes = vec![0u8; 24];
+        let attributes_ptr = if let Some(sd) = &security_descriptor {
+            attributes[0..4].copy_from_slice(&24u32.to_le_bytes());
+            attributes[8..16].copy_from_slice(&(sd.as_ptr() as usize).to_le_bytes());
+            attributes.as_ptr() as *const c_void
+        } else {
+            std::ptr::null()
+        };
         let handle = unsafe {
             CreateNamedPipeW(
                 wide.as_ptr(),
@@ -250,7 +286,7 @@ impl PipeServer {
                 0,
                 0,
                 0,
-                std::ptr::null(),
+                attributes_ptr,
             )
         };
         if handle as isize == INVALID_HANDLE_VALUE {
@@ -259,6 +295,7 @@ impl PipeServer {
         }
         Ok(Self {
             io: PipeIo::from_raw(handle),
+            security_descriptor: security_descriptor.unwrap_or_default(),
         })
     }
 
