@@ -336,9 +336,11 @@ impl MonitorEngine {
             let mut settings = self.settings.lock().unwrap();
             *settings = self.store.load_settings();
         }
-        // NOTE: the C# also removes the legacy scheduled auto-start task here
-        // (LegacyAutoStartTask.RemoveIfPresent). That destructive migration is
-        // intentionally not ported yet.
+        if openwire_core::util::legacy_auto_start_task::remove_if_present() {
+            let mut settings = self.settings.lock().unwrap();
+            settings.launch_on_startup = true;
+            let _ = self.store.save_settings(&settings);
+        }
         let settings = self.settings_snapshot();
         self.dns.set_enabled(settings.resolve_host_names);
         self.reputation.set_api_key(Some(&settings.virus_total_api_key));

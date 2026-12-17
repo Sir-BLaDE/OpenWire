@@ -29,7 +29,7 @@ Full `analyze --whole-app` output: `rust/analyze-plan.md`.
 - `one-china-rs`: closed (gate pass baseline saved); also copied into `openwire-core` `util::one_china`.
 - Wave 1 core crate (`openwire-core`: models + IPC protocol): closed 2026-12-17, `cargo test --workspace` green, 35/35 wire fixtures round-trip.
 - Wave 2 Storage + pure Engine logic: closed 2026-12-17 (`cargo test --workspace` green, 34 tests). `StorageSecurity` DACL application remains TODO.
-- Waves 0-3 (core, storage, firewall, all engine natives, MonitorEngine, IpcServer, service host): closed 2026-12-17. `cargo test --workspace` green (93 tests). Remaining hardening: private DACL application (`StorageSecurity` + pipe SD), ETW payload verification elevated, `LegacyAutoStartTask` removal migration.
+- Waves 0-3 (core, storage, firewall, all engine natives, MonitorEngine, IpcServer, service host): closed 2026-12-17. `cargo test --workspace` green (98 tests). Remaining hardening: ETW payload verification under elevation only (private DACL, network-drive rejection and `LegacyAutoStartTask` migration are done).
 - Next claim suggestion: wave 4 UI rewrite (needs ADR-004 egui decision) or the DACL hardening slice - unclaimed as of 2026-12-17.
 
 ## Open questions

@@ -77,9 +77,27 @@ pub fn normalize_local_directory(path: &str) -> Result<PathBuf, String> {
     if full == root {
         return Err("A volume root cannot be used as the OpenWire data directory.".to_string());
     }
-    // TODO(wave2-acl): reject network/no-root drive types via GetDriveTypeW.
+    let drive_type = drive_type_of(&root);
+    if drive_type == 0 || drive_type == 4 {
+        // DRIVE_NO_ROOT_DIRECTORY / DRIVE_NETWORK (mirrors the C# DriveInfo check)
+        return Err("Network-backed storage is not allowed for the privileged engine.".to_string());
+    }
     reject_existing_reparse_points(&full, &root)?;
     Ok(full)
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetDriveTypeW(root_path: *const u16) -> u32;
+}
+
+fn drive_type_of(root: &Path) -> u32 {
+    let wide: Vec<u16> = root
+        .to_string_lossy()
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe { GetDriveTypeW(wide.as_ptr()) }
 }
 
 pub fn prepare_data_directory(selected_directory: &str) -> Result<PathBuf, String> {
