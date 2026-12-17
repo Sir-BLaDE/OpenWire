@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+use std::path::Path;
+
 /// Port of `IsProtected` (`src/OpenWire.Service/Storage/SettingsSecretProtector.cs:13`).
 pub fn is_protected(value: String) -> Result<bool, String> {
     Ok(value.starts_with(crate::native::PREFIX))
@@ -63,10 +65,9 @@ pub fn prepare_data_directory(selected_directory: String) -> Result<String, Stri
 }
 
 /// Port of `EnsurePrivateDirectory` (`src/OpenWire.Service/Storage/StorageSecurity.cs:53`).
+///
+/// Normalizes, creates, rejects reparse points, applies the private DACL, and returns the full path.
 pub fn ensure_private_directory(path: String) -> Result<String, String> {
-    let full = crate::native::normalize_local_directory(&path)?;
-    std::fs::create_dir_all(&full).map_err(|e| e.to_string())?;
-    crate::native::reject_existing_reparse_points(&full, &crate::native::root_of(&full))?;
-    crate::native::apply_private_dacl(&full, true)?;
+    let full = crate::native::ensure_private_directory(Path::new(&path))?;
     Ok(full.to_string_lossy().into_owned())
 }

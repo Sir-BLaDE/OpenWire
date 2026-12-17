@@ -727,12 +727,12 @@ fn build_security_descriptor(aces: &[(bool, u32, u32, Vec<u8>)]) -> Result<Vec<u
     Ok(self_rel)
 }
 
-pub fn ensure_private_directory(path: &Path) -> Result<(), String> {
+pub fn ensure_private_directory(path: &Path) -> Result<PathBuf, String> {
     let full = normalize_local_directory(&path.to_string_lossy())?;
     std::fs::create_dir_all(&full).map_err(|e| e.to_string())?;
     reject_existing_reparse_points(&full, &root_of(&full))?;
     apply_private_dacl(&full, true)?;
-    Ok(())
+    Ok(full)
 }
 
 fn apply_sd(object_name_wide: &[u16], object_type: u32, sd: &[u8]) -> Result<(), String> {
