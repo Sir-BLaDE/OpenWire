@@ -6,14 +6,25 @@ use std::time::{Duration, Instant};
 use egui::{Color32, RichText, Stroke};
 
 use openwire_core::ipc::{
-    AckAlertRequest, GetAlertsRequest, GetConnectionsRequest, GetDevicesRequest, GetGraphRequest,
-    GetHardwareRequest, GetInsightsRequest, GetStatusRequest, GetUsageRequest, HelloRequest,
-    HelloResponse, IpcChannel, IpcMessage, SetUiActiveRequest, SubscribeLiveRequest, UsageResponse,
+    AckAlertRequest, ActivateFirewallProfileRequest, FirewallResponse as FirewallResponseMsg,
+    GetAlertsRequest, GetConnectionsRequest, GetDevicesRequest, GetFirewallRequest, GetGraphRequest,
+    GetHardwareRequest, GetInsightsRequest, GetSettingsRequest, GetStatusRequest, GetUsageRequest,
+    HelloRequest, HelloResponse, IpcChannel, IpcMessage, RenameDeviceRequest,
+    ResolveAppDecisionRequest, SetAppBlockedRequest, SetFirewallModeRequest, SetLockdownRequest,
+    SetSettingsRequest, SetUiActiveRequest, SubscribeLiveRequest, UsageResponse,
 };
 use openwire_core::models::{
-    Alert, ConnectionInfo, Device, EngineStatus, GraphRange, HardwareSnapshot, InsightsReport,
-    TrafficSeries, UsageGroupBy,
+    Alert, AppSettings, ConnectionInfo, Device, EngineStatus, FirewallMode, GraphRange,
+    HardwareSnapshot, InsightsReport, TrafficSeries, UsageGroupBy,
 };
+
+#[derive(Debug, Clone)]
+struct FirewallPrompt {
+    app_id: String,
+    app_name: String,
+    remote_address: String,
+    remote_port: i64,
+}
 use openwire_service::ipc::transport::{connect_client, PipeIo, PIPE_NAME};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +84,12 @@ struct OpenWireApp {
     hardware_stream: Option<(String, i64)>,
     insights: Option<InsightsReport>,
     insights_range: GraphRange,
+    firewall: Option<FirewallResponseMsg>,
+    settings_edit: Option<AppSettings>,
+    prompt: Option<FirewallPrompt>,
+    prompt_remember: bool,
+    renaming_device: Option<String>,
+    rename_text: String,
     range: GraphRange,
     down_history: VecDeque<f64>,
     up_history: VecDeque<f64>,
@@ -106,6 +123,12 @@ impl OpenWireApp {
             hardware_stream: None,
             insights: None,
             insights_range: GraphRange::Week,
+            firewall: None,
+            settings_edit: None,
+            prompt: None,
+            prompt_remember: true,
+            renaming_device: None,
+            rename_text: String::new(),
             range: GraphRange::FiveMinutes,
             down_history: VecDeque::new(),
             up_history: VecDeque::new(),
@@ -168,6 +191,14 @@ impl OpenWireApp {
                     to_unix: 0,
                 }));
             }
+            Tab::Firewall => {
+                self.send(IpcMessage::GetFirewallRequest(GetFirewallRequest::default()));
+            }
+            Tab::Settings => {
+                if self.settings_edit.is_none() {
+                    self.send(IpcMessage::GetSettingsRequest(GetSettingsRequest::default()));
+                }
+            }
             Tab::Hardware => {
                 let (stream_id, after) = self
                     .hardware_stream
@@ -181,7 +212,6 @@ impl OpenWireApp {
                     omit_details: false,
                 }));
             }
-            _ => {}
         }
     }
 
@@ -228,6 +258,21 @@ impl OpenWireApp {
                     }
                     _ => self.hardware = Some(resp.hardware),
                 }
+            }
+            IpcMessage::FirewallResponse(resp) => self.firewall = Some(resp),
+            IpcMessage::SettingsResponse(resp) => {
+                if self.settings_edit.is_none() {
+                    self.settings_edit = Some(resp.settings);
+                }
+            }
+            IpcMessage::FirewallPromptEvent(evt) => {
+                self.prompt_remember = true;
+                self.prompt = Some(FirewallPrompt {
+                    app_id: evt.app.id.clone(),
+                    app_name: evt.app.name.clone(),
+                    remote_address: evt.remote_address.clone(),
+                    remote_port: evt.remote_port,
+                });
             }
             IpcMessage::AlertRaisedEvent(evt) => {
                 self.alerts.insert(0, evt.alert);
@@ -342,20 +387,16 @@ impl eframe::App for OpenWireApp {
         egui::CentralPanel::default().show(ctx, |ui| match self.tab {
             Tab::Traffic => self.show_traffic(ui),
             Tab::Usage => self.show_usage(ui),
-            Tab::Firewall => placeholder(ui, "Firewall", "Perfiles y reglas del firewall llegan en el siguiente incremento."),
+            Tab::Firewall => self.show_firewall(ui),
             Tab::Things => self.show_things(ui),
             Tab::Alerts => self.show_alerts(ui),
             Tab::Analytics => self.show_analytics(ui),
             Tab::Hardware => self.show_hardware(ui),
-            Tab::Settings => placeholder(ui, "Ajustes", "Los ajustes llegan en el siguiente incremento."),
+            Tab::Settings => self.show_settings(ui),
         });
-    }
-}
 
-fn placeholder(ui: &mut egui::Ui, title: &str, text: &str) {
-    ui.heading(title);
-    ui.add_space(8.0);
-    ui.label(text);
+        self.show_prompt(ctx);
+    }
 }
 
 fn fmt_rate(bytes_per_sec: f64) -> String {
@@ -588,8 +629,9 @@ impl OpenWireApp {
                 }));
             }
         });
+        let devices = self.devices.clone();
         egui::ScrollArea::vertical().show(ui, |ui| {
-            for device in &self.devices {
+            for device in &devices {
                 ui.horizontal(|ui| {
                     let dot = if device.is_online { "●" } else { "○" };
                     let color = if device.is_online {
@@ -611,9 +653,30 @@ impl OpenWireApp {
                     if device.is_this_device {
                         ui.label("(este equipo)");
                     }
+                    if ui.button("Renombrar").clicked() {
+                        self.renaming_device = Some(device.id.clone());
+                        self.rename_text = device.name.clone();
+                    }
                 });
+                if self.renaming_device.as_deref() == Some(device.id.as_str()) {
+                    ui.horizontal(|ui| {
+                        ui.add(egui::TextEdit::singleline(&mut self.rename_text));
+                        if ui.button("Guardar").clicked() {
+                            self.send(IpcMessage::RenameDeviceRequest(RenameDeviceRequest {
+                                correlation_id: None,
+                                device_id: device.id.clone(),
+                                name: self.rename_text.clone(),
+                            }));
+                            self.renaming_device = None;
+                            self.last_poll = Instant::now() - Duration::from_secs(10);
+                        }
+                        if ui.button("Cancelar").clicked() {
+                            self.renaming_device = None;
+                        }
+                    });
+                }
             }
-            if self.devices.is_empty() {
+            if devices.is_empty() {
                 ui.label("Escaneando la red local…");
             }
         });
@@ -774,6 +837,252 @@ fn bar_row(ui: &mut egui::Ui, label: &str, percent: f64) {
                 .text(format!("{percent:.0}%")),
         );
     });
+}
+
+impl OpenWireApp {
+    fn show_firewall(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Firewall");
+        let Some(fw) = self.firewall.clone() else {
+            ui.label("Sin datos todavía.");
+            return;
+        };
+        ui.horizontal(|ui| {
+            ui.label("Modo:");
+            for (label, mode) in [
+                ("Desactivado", FirewallMode::Off),
+                ("Bloquear al clic", FirewallMode::ClickToBlock),
+                ("Preguntar", FirewallMode::AskToConnect),
+            ] {
+                if ui.selectable_label(fw.status.mode == mode, label).clicked() {
+                    self.send(IpcMessage::SetFirewallModeRequest(SetFirewallModeRequest {
+                        correlation_id: None,
+                        mode,
+                    }));
+                    self.last_poll = Instant::now() - Duration::from_secs(10);
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label(format!("Perfil activo: {}", fw.status.active_profile));
+            if !fw.status.network_name.is_empty() {
+                ui.label(format!("Red: {}", fw.status.network_name));
+            }
+            ui.label(format!("Bloqueadas: {}", fw.status.blocked_app_count));
+            ui.label(format!("Pendientes: {}", fw.status.pending_app_count));
+            if !fw.status.can_enforce {
+                ui.label(RichText::new("(sin capacidad de enforcement)").color(Color32::GRAY));
+            }
+        });
+        ui.horizontal(|ui| {
+            if fw.status.lockdown_active {
+                if ui.button("Levantar lockdown").clicked() {
+                    self.send(IpcMessage::SetLockdownRequest(SetLockdownRequest {
+                        correlation_id: None,
+                        on: false,
+                        duration_seconds: 0,
+                    }));
+                    self.last_poll = Instant::now() - Duration::from_secs(10);
+                }
+                ui.label(format!(
+                    "Lockdown activo{}",
+                    if fw.status.lockdown_until_unix > 0 {
+                        format!(" hasta {}", fw.status.lockdown_until_unix)
+                    } else {
+                        String::new()
+                    }
+                ));
+            } else if ui.button("Lockdown total (60 s)").clicked() {
+                self.send(IpcMessage::SetLockdownRequest(SetLockdownRequest {
+                    correlation_id: None,
+                    on: true,
+                    duration_seconds: 60,
+                }));
+                self.last_poll = Instant::now() - Duration::from_secs(10);
+            }
+        });
+        ui.add_space(6.0);
+        ui.heading("Perfiles");
+        for profile in &fw.profiles {
+            ui.horizontal(|ui| {
+                if profile.is_active {
+                    ui.label(RichText::new("●").color(Color32::from_rgb(90, 200, 120)));
+                }
+                ui.label(RichText::new(&profile.name).strong());
+                ui.label(format!("{:?}", profile.mode));
+                ui.label(format!("{} bloqueadas", profile.blocked_apps.len()));
+                if !profile.is_active && ui.button("Activar").clicked() {
+                    let name = profile.name.clone();
+                    self.send(IpcMessage::ActivateFirewallProfileRequest(
+                        ActivateFirewallProfileRequest {
+                            correlation_id: None,
+                            name,
+                        },
+                    ));
+                    self.last_poll = Instant::now() - Duration::from_secs(10);
+                }
+            });
+        }
+        ui.add_space(6.0);
+        ui.heading("Aplicaciones");
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for rule in &fw.rules.clone() {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&rule.app_id).strong());
+                    ui.label(format!(
+                        "in:{} out:{}",
+                        rule.block_incoming, rule.block_outgoing
+                    ));
+                    let blocked = rule.block_incoming || rule.block_outgoing;
+                    if ui
+                        .button(if blocked { "Desbloquear" } else { "Bloquear" })
+                        .clicked()
+                    {
+                        self.send(IpcMessage::SetAppBlockedRequest(SetAppBlockedRequest {
+                            correlation_id: None,
+                            app_id: rule.app_id.clone(),
+                            executable_path: rule.executable_path.clone(),
+                            block_incoming: !blocked,
+                            block_outgoing: !blocked,
+                        }));
+                        self.last_poll = Instant::now() - Duration::from_secs(10);
+                    }
+                });
+            }
+            if fw.rules.is_empty() {
+                ui.label("Sin reglas de bloqueo aplicadas.");
+            }
+        });
+    }
+
+    fn show_settings(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Ajustes");
+        if self.settings_edit.is_none() {
+            ui.label("Sin datos todavía.");
+            return;
+        }
+        let mut save_clicked = false;
+        let mut geoip_clicked = false;
+        {
+            let s = self.settings_edit.as_mut().unwrap();
+            ui.checkbox(&mut s.launch_on_startup, "Iniciar con Windows");
+            ui.checkbox(&mut s.minimize_to_tray, "Minimizar a la bandeja al cerrar");
+            ui.checkbox(&mut s.show_desktop_notifications, "Notificaciones de escritorio");
+            ui.horizontal(|ui| {
+                ui.label("Tema:");
+                ui.text_edit_singleline(&mut s.theme);
+                ui.label("(Dark / Oscuro)");
+            });
+            ui.separator();
+            ui.label(RichText::new("Monitorización").strong());
+            ui.checkbox(&mut s.monitor_new_devices, "Dispositivos nuevos");
+            ui.checkbox(&mut s.monitor_dns_changes, "Cambios de DNS");
+            ui.checkbox(&mut s.monitor_arp_spoofing, "ARP spoofing");
+            ui.checkbox(&mut s.monitor_hosts_file, "Fichero hosts");
+            ui.checkbox(&mut s.monitor_rdp, "Conexiones RDP entrantes");
+            ui.checkbox(&mut s.monitor_proxy_changes, "Cambios de proxy");
+            ui.checkbox(&mut s.monitor_app_info, "Cambios en binarios de apps");
+            ui.checkbox(&mut s.monitor_internet_access, "Acceso a internet");
+            ui.checkbox(&mut s.monitor_suspicious_hosts, "Hosts sospechosos (blocklists)");
+            ui.checkbox(&mut s.monitor_usage_anomalies, "Anomalías de uso");
+            ui.checkbox(&mut s.blocklist_enforce, "Bloquear hosts de blocklists (enforcement)");
+            ui.checkbox(&mut s.auto_scan_devices, "Escaneo LAN automático");
+            ui.separator();
+            ui.label(RichText::new("Resolución").strong());
+            ui.checkbox(&mut s.resolve_host_names, "Resolver nombres DNS inversos");
+            ui.checkbox(&mut s.resolve_geo_ip, "Resolución GeoIP");
+            ui.checkbox(&mut s.geo_ip_auto_update, "Actualizar GeoIP automáticamente");
+            ui.horizontal(|ui| {
+                ui.label("Retención de historial (días, 0 = nunca):");
+                ui.add(egui::DragValue::new(&mut s.history_retention_days).range(0..=3650));
+            });
+            ui.separator();
+            ui.label(RichText::new("Plan de datos").strong());
+            ui.checkbox(&mut s.data_plan.enabled, "Activar plan de datos");
+            ui.horizontal(|ui| {
+                ui.label("Límite (bytes):");
+                ui.add(egui::DragValue::new(&mut s.data_plan.limit_bytes));
+            });
+            ui.horizontal(|ui| {
+                ui.label("Día de inicio del ciclo (1–28):");
+                ui.add(egui::DragValue::new(&mut s.data_plan.billing_cycle_start_day).range(1..=28));
+            });
+            ui.horizontal(|ui| {
+                ui.label("Avisar al:");
+                let pct = format!("{:.0}%", s.data_plan.warn_at_fraction * 100.0);
+                ui.add(
+                    egui::Slider::new(&mut s.data_plan.warn_at_fraction, 0.1..=1.0).text(pct),
+                );
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label("Clave VirusTotal:");
+                ui.add(
+                    egui::TextEdit::singleline(&mut s.virus_total_api_key)
+                        .password(true)
+                        .desired_width(280.0),
+                );
+            });
+        }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if ui.button("Guardar ajustes").clicked() {
+                save_clicked = true;
+            }
+            if ui.button("Actualizar base GeoIP").clicked() {
+                geoip_clicked = true;
+            }
+        });
+        if geoip_clicked {
+            self.send(IpcMessage::UpdateGeoIpRequest(
+                openwire_core::ipc::UpdateGeoIpRequest::default(),
+            ));
+        }
+        if save_clicked {
+            if let Some(settings) = self.settings_edit.clone() {
+                self.send(IpcMessage::SetSettingsRequest(SetSettingsRequest {
+                    correlation_id: None,
+                    settings,
+                }));
+                self.settings_edit = None;
+                self.last_poll = Instant::now() - Duration::from_secs(10);
+            }
+        }
+    }
+
+    fn show_prompt(&mut self, ctx: &egui::Context) {
+        let Some(prompt) = self.prompt.clone() else {
+            return;
+        };
+        let mut decision: Option<bool> = None;
+        egui::Window::new("Nueva aplicación")
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label(format!("{} quiere acceder a la red.", prompt.app_name));
+                if !prompt.remote_address.is_empty() {
+                    ui.label(format!("Destino: {}:{}", prompt.remote_address, prompt.remote_port));
+                }
+                ui.checkbox(&mut self.prompt_remember, "Recordar mi decisión");
+                ui.horizontal(|ui| {
+                    if ui.button("Permitir").clicked() {
+                        decision = Some(true);
+                    }
+                    if ui.button("Bloquear").clicked() {
+                        decision = Some(false);
+                    }
+                });
+            });
+        if let Some(allow) = decision {
+            self.send(IpcMessage::ResolveAppDecisionRequest(ResolveAppDecisionRequest {
+                correlation_id: None,
+                app_id: prompt.app_id.clone(),
+                allow,
+                remember: self.prompt_remember,
+            }));
+            self.prompt = None;
+            self.last_poll = Instant::now() - Duration::from_secs(10);
+        }
+    }
 }
 
 fn fmt_bytes(bytes: i64) -> String {
