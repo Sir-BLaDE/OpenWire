@@ -32,7 +32,9 @@ rust-anything map --write               # refresh rust/PORT_MAP.md
 Next unit: wave 4 UI rewrite (ADR-004 egui decision needed from user) or remaining hardening: ETW payload verification under elevation. Done since: private DACL (`native/security.rs` applied to storage dir/files and pipe via `create_secured`; core SID parser big-endian bug fixed + regression test), `GetDriveTypeW` network-drive rejection, and `LegacyAutoStartTask.RemoveIfPresent` ported to core util and wired into engine start (test only queries, never deletes). ADR-005 (keep IPC/SQLite formats) still unconfirmed; work assumes "keep" and tests enforce it.
 
 ## Not yet done / blockers
-- `rust/app` workspace: `openwire-core` + `openwire-service` (real `main.rs` host) are complete; `openwire-app` is still a stub pending the wave 4 UI rewrite. Front-door/lift mechanics (wave 5) still need adapting for the service+UI pair.
-- GUI framework (ADR-004, proposed egui) and wire/DB compatibility (ADR-005, proposed keep) await user confirmation; ADR-004 blocks wave 4 only.
+- `rust/app` (front door) is **lifted**: pure Rust, no original, no kill switches. `rust/app.bak/` holds the old workspace (openwire-core/service/app, 98 tests) — preserve before deleting.
+- `rust/app` currently wires only `byte-formatter-rs` (command `service`). Next: bridge and wire more units (Storage, Engine, Ipc, Controls).
+- Wave 4 UI (egui) tabs exist in `rust/app.bak/crates/openwire-app` but need review against XAML views and re-wiring into the new front door.
+- Wave 5 packaging (`rust/package.ps1`) staged both binaries; needs updating for the new front door layout.
 - Pending hardening: ETW payload verification under elevation only.
-- Everything through wave 3 is committed and pushed to `Sir-BLaDE/OpenWire` `main`.
+- Everything through wave 5 + lift is committed and pushed to `Sir-BLaDE/OpenWire` `main` (HEAD `000101b`).
