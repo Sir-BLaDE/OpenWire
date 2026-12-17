@@ -6,16 +6,17 @@ use std::time::{Duration, Instant};
 use egui::{Color32, RichText, Stroke};
 
 use openwire_core::ipc::{
-    AckAlertRequest, ActivateFirewallProfileRequest, FirewallResponse as FirewallResponseMsg,
+    AckAlertRequest, ActivateFirewallProfileRequest, ClearDataRequest, FirewallResponse as FirewallResponseMsg,
     GetAlertsRequest, GetConnectionsRequest, GetDevicesRequest, GetFirewallRequest, GetGraphRequest,
-    GetHardwareRequest, GetInsightsRequest, GetSettingsRequest, GetStatusRequest, GetUsageRequest,
-    HelloRequest, HelloResponse, IpcChannel, IpcMessage, RenameDeviceRequest,
+    GetHardwareRequest, GetInsightsRequest, GetSettingsRequest, GetStatusRequest, GetStorageInfoRequest,
+    GetUsageRequest, HelloRequest, HelloResponse, IpcChannel, IpcMessage, RenameDeviceRequest,
     ResolveAppDecisionRequest, SetAppBlockedRequest, SetFirewallModeRequest, SetLockdownRequest,
-    SetSettingsRequest, SetUiActiveRequest, SubscribeLiveRequest, UsageResponse,
+    SetSettingsRequest, SetStorageLocationRequest, SetUiActiveRequest, SubscribeLiveRequest,
+    UsageResponse,
 };
 use openwire_core::models::{
-    Alert, AppSettings, ConnectionInfo, Device, EngineStatus, FirewallMode, GraphRange,
-    HardwareSnapshot, InsightsReport, TrafficSeries, UsageGroupBy,
+    Alert, AppSettings, ClearDataMode, ConnectionInfo, Device, EngineStatus, FirewallMode,
+    GraphRange, HardwareSnapshot, InsightsReport, StorageInfo, TrafficSeries, UsageGroupBy,
 };
 
 #[derive(Debug, Clone)]
@@ -90,6 +91,10 @@ struct OpenWireApp {
     prompt_remember: bool,
     renaming_device: Option<String>,
     rename_text: String,
+    graph_app_filter: String,
+    storage: Option<StorageInfo>,
+    confirm_clear_all: bool,
+    relocate_dir: String,
     range: GraphRange,
     down_history: VecDeque<f64>,
     up_history: VecDeque<f64>,
@@ -129,6 +134,10 @@ impl OpenWireApp {
             prompt_remember: true,
             renaming_device: None,
             rename_text: String::new(),
+            graph_app_filter: String::new(),
+            storage: None,
+            confirm_clear_all: false,
+            relocate_dir: String::new(),
             range: GraphRange::FiveMinutes,
             down_history: VecDeque::new(),
             up_history: VecDeque::new(),
@@ -159,7 +168,11 @@ impl OpenWireApp {
         self.send(IpcMessage::GetGraphRequest(GetGraphRequest {
             correlation_id: None,
             range: self.range,
-            app_id: None,
+            app_id: if self.graph_app_filter.trim().is_empty() {
+                None
+            } else {
+                Some(self.graph_app_filter.trim().to_string())
+            },
         }));
         match self.tab {
             Tab::Traffic => {
@@ -198,6 +211,9 @@ impl OpenWireApp {
                 if self.settings_edit.is_none() {
                     self.send(IpcMessage::GetSettingsRequest(GetSettingsRequest::default()));
                 }
+                self.send(IpcMessage::GetStorageInfoRequest(
+                    GetStorageInfoRequest::default(),
+                ));
             }
             Tab::Hardware => {
                 let (stream_id, after) = self
@@ -260,6 +276,7 @@ impl OpenWireApp {
                 }
             }
             IpcMessage::FirewallResponse(resp) => self.firewall = Some(resp),
+            IpcMessage::StorageInfoResponse(resp) => self.storage = Some(resp.storage),
             IpcMessage::SettingsResponse(resp) => {
                 if self.settings_edit.is_none() {
                     self.settings_edit = Some(resp.settings);
@@ -302,7 +319,35 @@ impl OpenWireApp {
     }
 }
 
+fn try_launch_engine() {
+    use std::os::windows::process::CommandExt;
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(dir) = exe.parent() else {
+        return;
+    };
+    let service = dir.join("openwire-service.exe");
+    if !service.exists() {
+        return;
+    }
+    let pid = std::process::id().to_string();
+    let mut cmd = std::process::Command::new(service);
+    cmd.arg("--parent-app")
+        .arg(pid)
+        .creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    match cmd.spawn() {
+        Ok(_) => eprintln!("[UI] motor lanzado (elevado por UAC si procede)"),
+        Err(ex) => eprintln!("[UI] no se pudo lanzar el motor: {ex}"),
+    }
+}
+
 fn connection_loop(tx: Sender<IpcMessage>, channel_tx: Sender<Arc<IpcChannel<PipeIo>>>) {
+    // If the engine is not reachable at startup, launch it elevated once
+    // (it self-elevates via runas and validates our --parent-app identity).
+    if connect_client(PIPE_NAME, 500).is_err() {
+        try_launch_engine();
+    }
     loop {
         let channel = match connect_client(PIPE_NAME, 3000) {
             Ok(channel) => Arc::new(channel),
@@ -420,6 +465,17 @@ impl OpenWireApp {
                     self.last_poll = Instant::now() - Duration::from_secs(10);
                 }
             }
+            ui.add_space(12.0);
+            ui.label("App:");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.graph_app_filter)
+                    .hint_text("id de app (vacío = todas)")
+                    .desired_width(220.0),
+            );
+            if ui.button("×").clicked() {
+                self.graph_app_filter.clear();
+                self.last_poll = Instant::now() - Duration::from_secs(10);
+            }
         });
 
         if let Some(status) = &self.status {
@@ -501,7 +557,7 @@ impl OpenWireApp {
                 }
             }
         });
-        let Some(usage) = &self.usage else {
+        let Some(usage) = self.usage.clone() else {
             ui.label("Sin datos todavía.");
             return;
         };
@@ -510,16 +566,19 @@ impl OpenWireApp {
             fmt_bytes(usage.total_bytes_in),
             fmt_bytes(usage.total_bytes_out)
         ));
+        let mut clicked_app: Option<String> = None;
         egui::ScrollArea::vertical().show(ui, |ui| match self.usage_group {
             UsageGroupBy::Apps => {
                 for app in &usage.apps {
                     ui.horizontal(|ui| {
                         let name = if app.app.name.is_empty() {
-                            &app.app.id
+                            app.app.id.clone()
                         } else {
-                            &app.app.name
+                            app.app.name.clone()
                         };
-                        ui.label(RichText::new(name).strong());
+                        if ui.selectable_label(false, RichText::new(name).strong()).clicked() {
+                            clicked_app = Some(app.app.id.clone());
+                        }
                         if app.is_active {
                             ui.label(RichText::new("●").color(Color32::from_rgb(90, 200, 120)));
                         }
@@ -566,6 +625,11 @@ impl OpenWireApp {
                 }
             }
         });
+        if let Some(app_id) = clicked_app {
+            self.graph_app_filter = app_id;
+            self.tab = Tab::Traffic;
+            self.last_poll = Instant::now() - Duration::from_secs(10);
+        }
     }
 
     fn show_alerts(&mut self, ui: &mut egui::Ui) {
@@ -1023,6 +1087,60 @@ impl OpenWireApp {
                 );
             });
         }
+        ui.separator();
+        ui.label(RichText::new("Almacenamiento").strong());
+        if let Some(storage) = self.storage.clone() {
+            ui.label(format!("Directorio: {}", storage.data_directory));
+            ui.label(format!(
+                "Base de datos: {} · Libre: {}",
+                fmt_bytes(storage.database_bytes),
+                fmt_bytes(storage.free_bytes)
+            ));
+            if let Some(oldest) = storage.oldest_record {
+                ui.label(format!("Registro más antiguo: {}", oldest.format("%Y-%m-%d %H:%M")));
+            }
+            if storage.restart_required {
+                ui.label(RichText::new("La reubicación se aplica al reiniciar el motor.").color(Color32::from_rgb(240, 190, 90)));
+            }
+        }
+        ui.horizontal(|ui| {
+            if ui.button("Borrar historial por minutos").clicked() {
+                self.send(IpcMessage::ClearDataRequest(ClearDataRequest {
+                    correlation_id: None,
+                    mode: ClearDataMode::MinuteHistory,
+                }));
+            }
+            if self.confirm_clear_all {
+                if ui.button("Confirmar: borrar TODO el historial").clicked() {
+                    self.send(IpcMessage::ClearDataRequest(ClearDataRequest {
+                        correlation_id: None,
+                        mode: ClearDataMode::AllHistory,
+                    }));
+                    self.confirm_clear_all = false;
+                }
+                if ui.button("Cancelar").clicked() {
+                    self.confirm_clear_all = false;
+                }
+            } else if ui.button("Borrar TODO el historial").clicked() {
+                self.confirm_clear_all = true;
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut self.relocate_dir)
+                    .hint_text(r"C:\Datos\OpenWire")
+                    .desired_width(300.0),
+            );
+            if ui.button("Mover base de datos…").clicked() {
+                let dir = self.relocate_dir.clone();
+                if !dir.trim().is_empty() {
+                    self.send(IpcMessage::SetStorageLocationRequest(SetStorageLocationRequest {
+                        correlation_id: None,
+                        new_directory: dir,
+                    }));
+                }
+            }
+        });
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             if ui.button("Guardar ajustes").clicked() {

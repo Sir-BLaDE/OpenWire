@@ -247,8 +247,10 @@ mod tests {
         resolver.set_enabled(false);
         assert_eq!(resolver.resolve("8.8.8.8"), "");
         resolver.set_enabled(true);
-        // First ask schedules background lookup and returns "".
-        assert_eq!(resolver.resolve("8.8.8.8"), "");
+        // First ask schedules a background lookup and usually returns ""
+        // (it may already hold the name if the OS answered instantly).
+        let first = resolver.resolve("8.8.8.8");
+        assert!(first.is_empty() || first.contains("google"), "first={first:?}");
     }
 
     #[test]
