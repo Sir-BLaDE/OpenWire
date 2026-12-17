@@ -123,7 +123,7 @@ pub struct BlocklistMatch {
 
 /// In-memory first-wins index over enabled lists. Port of the private
 /// `MatchIndex` + `RebuildIndex`/`Match` logic.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct MatchIndex {
     domains: HashMap<String, String>,
     ips: HashMap<String, String>,

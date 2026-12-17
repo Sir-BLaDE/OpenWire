@@ -16,5 +16,6 @@ pub mod process_resolver;
 pub mod reputation_service;
 pub mod anomaly_detector;
 pub mod blocklist_matcher;
+pub mod blocklist_service;
 pub mod oui_database;
 pub mod traffic_classifier;
