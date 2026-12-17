@@ -92,6 +92,7 @@ struct OpenWireApp {
     renaming_device: Option<String>,
     rename_text: String,
     graph_app_filter: String,
+    autostart_error: Option<String>,
     quota_app_id: String,
     quota_exe: String,
     quota_limit: i64,
@@ -142,6 +143,7 @@ impl OpenWireApp {
             renaming_device: None,
             rename_text: String::new(),
             graph_app_filter: String::new(),
+            autostart_error: None,
             quota_app_id: String::new(),
             quota_exe: String::new(),
             quota_limit: 1_000_000_000,
@@ -293,7 +295,9 @@ impl OpenWireApp {
             IpcMessage::StorageInfoResponse(resp) => self.storage = Some(resp.storage),
             IpcMessage::SettingsResponse(resp) => {
                 if self.settings_edit.is_none() {
-                    self.settings_edit = Some(resp.settings);
+                    let mut settings = resp.settings;
+                    settings.launch_on_startup = autostart_is_enabled();
+                    self.settings_edit = Some(settings);
                 }
             }
             IpcMessage::FirewallPromptEvent(evt) => {
@@ -331,6 +335,55 @@ impl OpenWireApp {
             _ => {}
         }
     }
+}
+
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_VALUE: &str = "OpenWire";
+
+fn expected_autostart_command() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    if !exe.exists() {
+        return None;
+    }
+    Some(format!("\"{}\"", exe.display()))
+}
+
+fn autostart_is_enabled() -> bool {
+    let Some(expected) = expected_autostart_command() else {
+        return false;
+    };
+    match openwire_service::native::registry::read_string_value(
+        openwire_service::native::registry::HKEY_CURRENT_USER,
+        RUN_KEY,
+        RUN_VALUE,
+    ) {
+        Some(actual) => actual.eq_ignore_ascii_case(&expected),
+        None => false,
+    }
+}
+
+fn autostart_configure(enabled: bool) -> (bool, Option<String>) {
+    if enabled {
+        let Some(command) = expected_autostart_command() else {
+            return (false, Some("No se localizó el ejecutable de OpenWire.".to_string()));
+        };
+        if !openwire_service::native::registry::set_string_value(
+            openwire_service::native::registry::HKEY_CURRENT_USER,
+            RUN_KEY,
+            RUN_VALUE,
+            &command,
+        ) {
+            return (autostart_is_enabled(), Some("No se pudo escribir la clave Run.".to_string()));
+        }
+    } else {
+        let _ = openwire_service::native::registry::delete_value(
+            openwire_service::native::registry::HKEY_CURRENT_USER,
+            RUN_KEY,
+            RUN_VALUE,
+        );
+    }
+    let actual = autostart_is_enabled();
+    (actual, None)
 }
 
 fn try_launch_engine() {
@@ -1284,13 +1337,25 @@ impl OpenWireApp {
         }
         if save_clicked {
             if let Some(settings) = self.settings_edit.clone() {
+                let launch = settings.launch_on_startup;
                 self.send(IpcMessage::SetSettingsRequest(SetSettingsRequest {
                     correlation_id: None,
                     settings,
                 }));
+                let (actual, error) = autostart_configure(launch);
+                self.autostart_error = error.or_else(|| {
+                    if actual != launch {
+                        Some("Windows no conservó el ajuste de arranque.".to_string())
+                    } else {
+                        None
+                    }
+                });
                 self.settings_edit = None;
                 self.last_poll = Instant::now() - Duration::from_secs(10);
             }
+        }
+        if let Some(error) = &self.autostart_error {
+            ui.label(RichText::new(error).color(Color32::from_rgb(240, 140, 120)));
         }
     }
 

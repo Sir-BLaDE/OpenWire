@@ -18,6 +18,95 @@ extern "system" {
         data_len: *mut u32,
     ) -> i32;
     fn RegCloseKey(key: usize) -> i32;
+    fn RegSetValueExW(
+        key: usize,
+        value_name: *const u16,
+        reserved: u32,
+        value_type: u32,
+        data: *const u8,
+        data_len: u32,
+    ) -> i32;
+    fn RegDeleteValueW(key: usize, value_name: *const u16) -> i32;
+    fn RegCreateKeyExW(
+        key: usize,
+        sub_key: *const u16,
+        reserved: u32,
+        class: *const u16,
+        options: u32,
+        sam_desired: u32,
+        security_attributes: *mut c_void,
+        result_key: *mut usize,
+        disposition: *mut u32,
+    ) -> i32;
+}
+
+const KEY_SET_VALUE: u32 = 0x0002;
+
+/// Create-or-open a key for writing. Returns handle or 0.
+fn open_key_for_write(root: usize, sub_key_path: &str) -> usize {
+    let wide = wide(sub_key_path);
+    let mut key: usize = 0;
+    let rc = unsafe {
+        RegCreateKeyExW(
+            root,
+            wide.as_ptr(),
+            0,
+            std::ptr::null(),
+            0,
+            KEY_SET_VALUE,
+            std::ptr::null_mut(),
+            &mut key,
+            std::ptr::null_mut(),
+        )
+    };
+    if rc != 0 {
+        0
+    } else {
+        key
+    }
+}
+
+/// Set a REG_SZ value. True on success.
+pub fn set_string_value(root: usize, sub_key_path: &str, value_name: &str, value: &str) -> bool {
+    let key = open_key_for_write(root, sub_key_path);
+    if key == 0 {
+        return false;
+    }
+    let name_wide = wide(value_name);
+    let mut data_wide: Vec<u16> = value.encode_utf16().collect();
+    data_wide.push(0);
+    let bytes: Vec<u8> = data_wide
+        .iter()
+        .flat_map(|u| u.to_le_bytes())
+        .collect();
+    let rc = unsafe {
+        RegSetValueExW(
+            key,
+            name_wide.as_ptr(),
+            0,
+            REG_SZ,
+            bytes.as_ptr(),
+            bytes.len() as u32,
+        )
+    };
+    unsafe {
+        RegCloseKey(key);
+    }
+    rc == 0
+}
+
+/// Delete a value. True on success (or already absent handled by caller checks).
+pub fn delete_value(root: usize, sub_key_path: &str, value_name: &str) -> bool {
+    let key = open_key_for_write(root, sub_key_path);
+    if key == 0 {
+        return false;
+    }
+    let name_wide = wide(value_name);
+    let rc = unsafe { RegDeleteValueW(key, name_wide.as_ptr()) };
+    unsafe {
+        RegCloseKey(key);
+    }
+    rc == 0
 }
 
 pub const HKEY_LOCAL_MACHINE: usize = 0x8000_0002usize;
