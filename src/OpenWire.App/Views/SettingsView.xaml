@@ -54,6 +54,7 @@
                             <RadioButton Content="{StaticResource L.Set.ThemePencil}" IsChecked="{Binding Theme, Converter={StaticResource EnumMatch}, ConverterParameter=Pencil, Mode=TwoWay}" />
                             <RadioButton Content="{StaticResource L.Set.ThemeBerryDay}" IsChecked="{Binding Theme, Converter={StaticResource EnumMatch}, ConverterParameter=BerryDay, Mode=TwoWay}" />
                             <RadioButton Content="{StaticResource L.Set.ThemeBerryNight}" IsChecked="{Binding Theme, Converter={StaticResource EnumMatch}, ConverterParameter=BerryNight, Mode=TwoWay}" />
+                            <RadioButton Content="{StaticResource L.Set.ThemeDark}" IsChecked="{Binding Theme, Converter={StaticResource EnumMatch}, ConverterParameter=Dark, Mode=TwoWay}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>

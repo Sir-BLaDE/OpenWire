@@ -28,14 +28,14 @@ public partial class AlertsViewModel : ObservableObject
     public async Task LoadAsync()
     {
         var resp = await _client.GetAlertsAsync(500);
-        _all = resp.Alerts;
+        _all = resp.Alerts.Select(AlertTextLocalizer.Localize).ToList();
         UpdateCounts();
         ApplyFilter();
     }
 
     public void OnAlertRaised(Alert alert)
     {
-        _all.Insert(0, alert);
+        _all.Insert(0, AlertTextLocalizer.Localize(alert));
         UpdateCounts();
         ApplyFilter();
     }

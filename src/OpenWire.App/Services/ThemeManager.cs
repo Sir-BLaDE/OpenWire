@@ -18,6 +18,7 @@ public static class ThemeManager
         ["Pencil"] = "Skin.Pencil.xaml",
         ["BerryDay"] = "Skin.BerryDay.xaml",
         ["BerryNight"] = "Skin.BerryNight.xaml",
+        ["Dark"] = "Skin.Dark.xaml",
     };
 
     private static string FilePath => Path.Combine(
