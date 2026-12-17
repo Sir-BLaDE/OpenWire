@@ -4,6 +4,7 @@ pub mod device_scanner;
 pub mod dns_resolver;
 pub mod etw_counters;
 pub mod geo_ip_resolver;
+pub mod geo_ip_updater;
 pub mod hardware_monitor;
 pub mod hardware_inventory;
 pub mod integrity_monitor;
