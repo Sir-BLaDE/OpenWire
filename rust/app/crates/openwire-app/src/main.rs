@@ -31,9 +31,8 @@ use openwire_core::ipc::{connect_pipe_client, PipeIo, PIPE_NAME};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
-// NOTE: balloon notifications are not wired yet - tray-icon 0.22 exposes no
-// notification API and its internal NotifyIcon uid is not accessible, so
-// alerts currently surface in-app (and via the tray tooltip/state changes).
+// Balloon notifications go through tray_balloon() (Shell_NotifyIconW on the
+// tray window; see its uid note there).
 struct TrayHandles {
     icon: TrayIcon,
     resume_item: MenuItem,
@@ -338,6 +337,22 @@ impl OpenWireApp {
                 });
             }
             IpcMessage::AlertRaisedEvent(evt) => {
+                let should_notify = self.notify_cached
+                    && self
+                        .snoozed_until
+                        .is_none_or(|until| Instant::now() >= until)
+                    && evt.alert.severity != openwire_core::models::AlertSeverity::Info;
+                if should_notify {
+                    if let Some(tray) = &self.tray {
+                        tray_balloon(
+                            tray.icon.window_handle() as usize,
+                            &evt.alert.title,
+                            &evt.alert.message,
+                            evt.alert.severity
+                                == openwire_core::models::AlertSeverity::Critical,
+                        );
+                    }
+                }
                 self.alerts.insert(0, evt.alert);
                 self.alerts.truncate(200);
             }
@@ -483,6 +498,44 @@ fn build_tray() -> Option<TrayHandles> {
             eprintln!("[Tray] creation failed: {ex}");
             None
         }
+    }
+}
+
+/// Balloon notification via Shell_NotifyIconW on the tray-icon window.
+/// tray-icon 0.22 exposes no notification API; the NotifyIcon uid it assigns
+/// internally is 2 when this is the process's first TrayIconBuilder
+/// (counter starts at 1: Builder::new consumes 1 for its id, the platform
+/// icon takes 2). If that ever changes, NIM_MODIFY simply fails silently.
+fn tray_balloon(hwnd: usize, title: &str, message: &str, warning: bool) {
+    #[link(name = "shell32")]
+    extern "system" {
+        fn Shell_NotifyIconW(dw_message: u32, data: *const u8) -> i32;
+    }
+    const NIM_MODIFY: u32 = 1;
+    const NIF_INFO: u32 = 0x10;
+    const NIIF_INFO: u32 = 0x1;
+    const NIIF_WARNING: u32 = 0x2;
+    let mut buf = vec![0u8; 1024];
+    let put_u32 = |buf: &mut [u8], offset: usize, value: u32| {
+        buf[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    };
+    put_u32(&mut buf, 0, 976); // NOTIFYICONDATAW size (V2)
+    buf[8..16].copy_from_slice(&(hwnd as u64).to_le_bytes());
+    put_u32(&mut buf, 16, 2); // uID (see note above)
+    put_u32(&mut buf, 20, NIF_INFO);
+    put_u32(&mut buf, 816, 6000); // uTimeout ms
+    put_u32(&mut buf, 948, if warning { NIIF_WARNING } else { NIIF_INFO });
+    let write_wide = |buf: &mut [u8], offset: usize, text: &str, max_chars: usize| {
+        let units: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+        let count = units.len().min(max_chars + 1);
+        for (i, unit) in units.iter().take(count).enumerate() {
+            buf[offset + i * 2..offset + i * 2 + 2].copy_from_slice(&unit.to_le_bytes());
+        }
+    };
+    write_wide(&mut buf, 820, title, 63); // szInfoTitle
+    write_wide(&mut buf, 304, message, 255); // szInfo
+    unsafe {
+        Shell_NotifyIconW(NIM_MODIFY, buf.as_ptr());
     }
 }
 
