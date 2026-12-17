@@ -13,6 +13,7 @@ pub mod local_address;
 pub mod network_identity;
 pub mod process_resource_monitor;
 pub mod process_resolver;
+pub mod reputation_service;
 pub mod anomaly_detector;
 pub mod blocklist_matcher;
 pub mod oui_database;

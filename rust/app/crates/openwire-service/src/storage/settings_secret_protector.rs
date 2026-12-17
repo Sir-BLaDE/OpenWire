@@ -173,72 +173,104 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-pub(crate) fn sha256_bcrypt(data: &[u8]) -> Result<Vec<u8>, ()> {
-    unsafe {
-        let alg_id = wide("SHA256");
-        let mut algorithm: usize = 0;
-        let open_status =
-            BCryptOpenAlgorithmProvider(&mut algorithm, alg_id.as_ptr(), std::ptr::null(), 0);
-        if open_status != 0 {
-            return Err(());
-        }
-        let cleanup = |algorithm: usize| {
-            BCryptCloseAlgorithmProvider(algorithm, 0);
-        };
-        let get_u32 = |name: &str| -> Result<u32, ()> {
-            let prop = wide(name);
-            let mut value: u32 = 0;
+/// Streaming SHA-256 via BCrypt (for hashing large files without loading
+/// them whole). DigestLength is not queryable on the provider handle; the
+/// SHA-256 digest is 32 bytes.
+pub(crate) struct Sha256Bcrypt {
+    algorithm: usize,
+    hash: usize,
+    object: Vec<u8>,
+    finished: bool,
+}
+
+impl Sha256Bcrypt {
+    pub(crate) fn new() -> Result<Self, ()> {
+        unsafe {
+            let alg_id = wide("SHA256");
+            let mut algorithm: usize = 0;
+            if BCryptOpenAlgorithmProvider(&mut algorithm, alg_id.as_ptr(), std::ptr::null(), 0) != 0 {
+                return Err(());
+            }
+            let prop = wide("ObjectLength");
+            let mut object_len: u32 = 0;
             let mut written: u32 = 0;
             let status = BCryptGetProperty(
                 algorithm,
                 prop.as_ptr(),
-                &mut value as *mut u32 as *mut u8,
+                &mut object_len as *mut u32 as *mut u8,
                 4,
                 &mut written,
                 0,
             );
-            let _ = written;
             if status != 0 {
-                Err(())
-            } else {
-                Ok(value)
-            }
-        };
-        let object_len = match get_u32("ObjectLength") {
-            Ok(v) => v as usize,
-            Err(()) => {
-                cleanup(algorithm);
+                BCryptCloseAlgorithmProvider(algorithm, 0);
                 return Err(());
             }
-        };
-        // DigestLength is not queryable on the provider handle; SHA-256 is 32.
-        let digest_len = get_u32("DigestLength").map(|v| v as usize).unwrap_or(32);
-        let mut object = vec![0u8; object_len];
-        let mut hash: usize = 0;
-        let create_status = BCryptCreateHash(
-            algorithm,
-            &mut hash,
-            object.as_mut_ptr(),
-            object_len as u32,
-            std::ptr::null(),
-            0,
-            0,
-        );
-        if create_status != 0 {
-            cleanup(algorithm);
-            return Err(());
+            let mut object = vec![0u8; object_len as usize];
+            let mut hash: usize = 0;
+            let status = BCryptCreateHash(
+                algorithm,
+                &mut hash,
+                object.as_mut_ptr(),
+                object_len,
+                std::ptr::null(),
+                0,
+                0,
+            );
+            if status != 0 {
+                BCryptCloseAlgorithmProvider(algorithm, 0);
+                return Err(());
+            }
+            Ok(Self {
+                algorithm,
+                hash,
+                object,
+                finished: false,
+            })
         }
-        let mut digest = vec![0u8; digest_len];
-        let ok = BCryptHashData(hash, data.as_ptr(), data.len() as u32, 0) == 0
-            && BCryptFinishHash(hash, digest.as_mut_ptr(), digest_len as u32, 0) == 0;
-        BCryptDestroyHash(hash);
-        cleanup(algorithm);
+    }
+
+    pub(crate) fn update(&self, data: &[u8]) -> Result<(), ()> {
+        if unsafe { BCryptHashData(self.hash, data.as_ptr(), data.len() as u32, 0) } == 0 {
+            Ok(())
+        } else {
+            Err(())
+        }
+    }
+
+    pub(crate) fn finish(mut self) -> Result<Vec<u8>, ()> {
+        let mut digest = vec![0u8; 32];
+        let ok = unsafe {
+            BCryptFinishHash(self.hash, digest.as_mut_ptr(), digest.len() as u32, 0) == 0
+        };
+        self.finished = true;
         if ok {
             Ok(digest)
         } else {
             Err(())
         }
     }
+}
+
+impl Drop for Sha256Bcrypt {
+    fn drop(&mut self) {
+        unsafe {
+            if self.hash != 0 {
+                BCryptDestroyHash(self.hash);
+            }
+            if self.algorithm != 0 {
+                BCryptCloseAlgorithmProvider(self.algorithm, 0);
+            }
+        }
+        let _ = self.finished;
+        let _ = &self.object;
+    }
+}
+
+pub(crate) fn sha256_bcrypt(data: &[u8]) -> Result<Vec<u8>, ()> {
+    let hasher = Sha256Bcrypt::new()?;
+    hasher.update(data)?;
+    hasher.finish()
 }
 
 #[cfg(test)]
