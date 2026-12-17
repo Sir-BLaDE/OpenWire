@@ -1,6 +1,6 @@
 # App replay
 
-Build: `'C:\Dev\Default Project\OpenWire-new\rust/app\target\debug\openwire-service.exe'`
+Build: `rust/app/target/release/openwire-service.exe`
 
 Passed: 1/1
 

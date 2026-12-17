@@ -291,7 +291,16 @@ version = "0.1.0"
 dependencies = [
  "byte-formatter-rs",
  "clap",
+ "openwire-storage-rs",
  "trycmd",
+]
+
+[[package]]
+name = "openwire-storage-rs"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

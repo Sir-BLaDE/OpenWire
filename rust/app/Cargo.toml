@@ -15,5 +15,6 @@ path = "src/main.rs"
 [dependencies]
 clap = "4"
 byte-formatter-rs = { path = "../byte-formatter-rs" }
+openwire-storage-rs = { path = "../openwire-storage-rs" }
 
 [workspace]

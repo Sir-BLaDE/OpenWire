@@ -5,10 +5,11 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 
 mod byte_formatter;
+mod service;
 
 pub fn dispatch(command: &str, matches: &ArgMatches) -> Option<ExitCode> {
     match command {
-        "service" => Some(byte_formatter::run(command, matches)),
+        "service" => Some(service::run(command, matches)),
         _ => None,
     }
 }
