@@ -173,7 +173,7 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-fn sha256_bcrypt(data: &[u8]) -> Result<Vec<u8>, ()> {
+pub(crate) fn sha256_bcrypt(data: &[u8]) -> Result<Vec<u8>, ()> {
     unsafe {
         let alg_id = wide("SHA256");
         let mut algorithm: usize = 0;
