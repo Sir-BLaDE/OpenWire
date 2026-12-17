@@ -1,6 +1,9 @@
+pub mod channel;
 pub mod events;
 pub mod requests;
 pub mod responses;
+
+pub use channel::{IpcChannel, MAX_MESSAGE_BYTES};
 
 pub use events::*;
 pub use requests::*;
