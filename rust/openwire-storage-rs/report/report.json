@@ -1,0 +1,292 @@
+{
+  "schema": "rust-anything/report@1",
+  "at": "2026-12-17T20:12:07Z",
+  "port": "342cdb8b577d9fbf",
+  "crate_name": "openwire-storage-rs",
+  "unit": "src/OpenWire.Service/Storage/",
+  "language": "C#",
+  "language_id": "csharp",
+  "functions": [
+    "IsProtected",
+    "Protect",
+    "Unprotect",
+    "PrepareDataDirectory",
+    "EnsurePrivateDirectory"
+  ],
+  "cases": 1055,
+  "matched": 424,
+  "accepted": 0,
+  "comparison": "comparison loosened: 631 known failures in known-failures.txt",
+  "notes": [
+    "error messages not compared: 129 recorded errors checked by class only (`record --messages` compares the text too)"
+  ],
+  "speedup": 0.0256894814560842,
+  "bench": [
+    {
+      "fn": "IsProtected",
+      "cases": 211,
+      "original_ns": 101.9732455419223,
+      "rust_ns": 2778.6217122585294,
+      "speedup": 0.03669921857014355
+    },
+    {
+      "fn": "Protect",
+      "cases": 211,
+      "original_ns": 223833.55450236966,
+      "rust_ns": 258745.02369668247,
+      "speedup": 0.8650738526463865,
+      "failing": true
+    },
+    {
+      "fn": "Unprotect",
+      "cases": 211,
+      "original_ns": 63.923163239444676,
+      "rust_ns": 3554.711823490779,
+      "speedup": 0.0179826569391696
+    },
+    {
+      "fn": "PrepareDataDirectory",
+      "cases": 211,
+      "original_ns": 933509.7156398104,
+      "rust_ns": 632092.1800947868,
+      "speedup": 1.4768569285255575,
+      "failing": true
+    },
+    {
+      "fn": "EnsurePrivateDirectory",
+      "cases": 211,
+      "original_ns": 620346.4454976303,
+      "rust_ns": 519720.6161137441,
+      "speedup": 1.1936152353091638,
+      "failing": true
+    }
+  ],
+  "fallback_cases": 0,
+  "enabled": null,
+  "differences": [
+    {
+      "id": "630c802a",
+      "fn": "Protect",
+      "channel": "return",
+      "path": "$",
+      "kind": "value",
+      "cases": 209,
+      "example": {
+        "fn": "Protect",
+        "args": [
+          "ΣΊΣΥΦΟΣ"
+        ],
+        "expected": {
+          "ok": "dpapi:v1:AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAAAO2Ly/rhFUmFn4YAvjjWxAAAAAACAAAAAAAQZgAAAAEAACAAAAArbQ9E113oGiP5DzkaLYqKMOleNKwVVWcn87q3WLsD0wAAAAAOgAAAAAIAACAAAAB/l+KC3bm1smBCa5kWQ3yJyxBg/jpb5ApYkMPWW2Da5hAAAAApWpcolNi2cKRwz4lOPd4TQAAAAG4OgTzIT10HVHNsrQK1al9JNIBDF/9oMm9ZoGWE2DVjutxUEsSazngBNgo8hfyRFkhy3OwXBiGvSU2mLuekc7s="
+        },
+        "actual": {
+          "ok": "dpapi:v1:AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAAAO2Ly/rhFUmFn4YAvjjWxAAAAAACAAAAAAAQZgAAAAEAACAAAADeCCh1vOyoFmKGzGPlBEqFA2s+2e2OSLuYONJfaGhWaAAAAAAOgAAAAAIAACAAAAAm1RiCqQoLMr0tNnethSDGp6n35FHWgzsvl1f5OvRTLRAAAAB9zbVZBaPNHt94w3Ep8w+IQAAAAGm8H66oI9MPCz1iHE/vrOpgxb2XY+oeht/FsyXZ2ndVF+EEU/bzoKeUexHG9JtFMZl3q4AvBYuZhvBlkyKOh38="
+        },
+        "from": {
+          "source": "generated"
+        },
+        "at": {
+          "channel": "return",
+          "path": "$",
+          "kind": "value",
+          "line": 1,
+          "column": 92,
+          "offset": {
+            "char": 91,
+            "byte": 91
+          },
+          "expected_type": "string",
+          "actual_type": "string",
+          "expected_len": 317,
+          "actual_len": 317,
+          "context": {
+            "expected": "…AQZgAAAAEAACAAAA⟨A⟩rbQ9E113oGiP5Dzk…",
+            "actual": "…AQZgAAAAEAACAAAA⟨D⟩eCCh1vOyoFmKGzGP…"
+          }
+        }
+      }
+    },
+    {
+      "id": "443f4058",
+      "fn": "EnsurePrivateDirectory",
+      "channel": "return",
+      "path": "$",
+      "kind": "value",
+      "cases": 148,
+      "example": {
+        "fn": "EnsurePrivateDirectory",
+        "args": [
+          "hello world"
+        ],
+        "expected": {
+          "ok": "C:\\Users\\Gowayn\\AppData\\Local\\Temp\\rust-anything-app-unit-14736-21\\hello world"
+        },
+        "actual": {
+          "ok": "C:\\Users\\Gowayn\\AppData\\Local\\Temp\\rust-anything-app-unit-30804-2\\hello world"
+        },
+        "from": {
+          "source": "generated"
+        },
+        "at": {
+          "channel": "return",
+          "path": "$",
+          "kind": "value",
+          "line": 1,
+          "column": 59,
+          "offset": {
+            "char": 58,
+            "byte": 58
+          },
+          "expected_type": "string",
+          "actual_type": "string",
+          "expected_len": 78,
+          "actual_len": 77,
+          "context": {
+            "expected": "…ything-app-unit-⟨1⟩4736-21\\hello wo…",
+            "actual": "…ything-app-unit-⟨3⟩0804-2\\hello wor…"
+          }
+        }
+      }
+    },
+    {
+      "id": "171f23d7",
+      "fn": "PrepareDataDirectory",
+      "channel": "return",
+      "path": "$",
+      "kind": "value",
+      "cases": 145,
+      "example": {
+        "fn": "PrepareDataDirectory",
+        "args": [
+          "a😀b😀ckey_name-1"
+        ],
+        "expected": {
+          "ok": "C:\\Users\\Gowayn\\AppData\\Local\\Temp\\rust-anything-app-unit-14736-21\\a😀b😀ckey_name-1\\OpenWire"
+        },
+        "actual": {
+          "ok": "C:\\Users\\Gowayn\\AppData\\Local\\Temp\\rust-anything-app-unit-30804-2\\a😀b😀ckey_name-1\\OpenWire"
+        },
+        "from": {
+          "source": "generated"
+        },
+        "at": {
+          "channel": "return",
+          "path": "$",
+          "kind": "value",
+          "line": 1,
+          "column": 59,
+          "offset": {
+            "char": 58,
+            "byte": 58
+          },
+          "expected_type": "string",
+          "actual_type": "string",
+          "expected_len": 91,
+          "actual_len": 90,
+          "context": {
+            "expected": "…ything-app-unit-⟨1⟩4736-21\\a😀b😀ckey…",
+            "actual": "…ything-app-unit-⟨3⟩0804-2\\a😀b😀ckey_…"
+          }
+        }
+      }
+    },
+    {
+      "id": "9c03f3ae",
+      "fn": "PrepareDataDirectory",
+      "channel": "throw",
+      "path": "$",
+      "kind": "value",
+      "cause": "error class",
+      "cases": 66,
+      "example": {
+        "fn": "PrepareDataDirectory",
+        "args": [
+          "a:b:c"
+        ],
+        "expected": {
+          "error": "Network-backed storage is not allowed for the privileged engine.",
+          "error_type": "System.IO.IOException"
+        },
+        "actual": {
+          "error": "A volume root cannot be used as the OpenWire data directory.",
+          "error_type": "System.InvalidOperationException"
+        },
+        "from": {
+          "source": "generated"
+        },
+        "at": {
+          "channel": "throw",
+          "path": "$",
+          "kind": "value",
+          "expected_type": "System.IO.IOException",
+          "actual_type": "System.InvalidOperationException",
+          "cause": "error class"
+        }
+      }
+    },
+    {
+      "id": "badaf91e",
+      "fn": "EnsurePrivateDirectory",
+      "channel": "throw",
+      "path": "$",
+      "kind": "value",
+      "cause": "error class",
+      "cases": 63,
+      "example": {
+        "fn": "EnsurePrivateDirectory",
+        "args": [
+          "a:b:c"
+        ],
+        "expected": {
+          "error": "Network-backed storage is not allowed for the privileged engine.",
+          "error_type": "System.IO.IOException"
+        },
+        "actual": {
+          "error": "A volume root cannot be used as the OpenWire data directory.",
+          "error_type": "System.InvalidOperationException"
+        },
+        "from": {
+          "source": "generated"
+        },
+        "at": {
+          "channel": "throw",
+          "path": "$",
+          "kind": "value",
+          "expected_type": "System.IO.IOException",
+          "actual_type": "System.InvalidOperationException",
+          "cause": "error class"
+        }
+      }
+    }
+  ],
+  "end_state": "scaffold",
+  "kept": [
+    {
+      "name": "NormalizeLocalDirectory",
+      "file": "src/OpenWire.Service/Storage/StorageSecurity.cs",
+      "line": 21,
+      "reason": "reads the environment (`Path.GetFullPath`): the recording would hold this machine's value"
+    },
+    {
+      "name": "EnsurePrivateFile",
+      "file": "src/OpenWire.Service/Storage/StorageSecurity.cs",
+      "line": 68,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "WritePrivateTextFileAtomic",
+      "file": "src/OpenWire.Service/Storage/StorageSecurity.cs",
+      "line": 88,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "RejectReparseFile",
+      "file": "src/OpenWire.Service/Storage/StorageSecurity.cs",
+      "line": 120,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    }
+  ],
+  "machine": "x86_64, 16 cores, Windows",
+  "markdown": "C:\\Dev\\Default Project\\OpenWire-new\\rust\\openwire-storage-rs\\report\\REPORT.md",
+  "svg": "C:\\Dev\\Default Project\\OpenWire-new\\rust\\openwire-storage-rs\\report\\card.svg"
+}

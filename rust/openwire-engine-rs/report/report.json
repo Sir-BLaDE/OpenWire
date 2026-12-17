@@ -1,0 +1,32 @@
+{
+  "schema": "rust-anything/report@1",
+  "at": "2026-12-17T20:12:16Z",
+  "port": "726f97694b2b61d0",
+  "crate_name": "openwire-engine-rs",
+  "unit": "src/OpenWire.Service/Engine/NetworkIdentity.cs",
+  "language": "C#",
+  "language_id": "csharp",
+  "functions": [
+    "Current"
+  ],
+  "cases": 1,
+  "matched": 1,
+  "accepted": 0,
+  "comparison": "comparison: exact",
+  "speedup": 1.024579006468611,
+  "bench": [
+    {
+      "fn": "Current",
+      "cases": 1,
+      "original_ns": 15355014.285714285,
+      "rust_ns": 14986657.142857144,
+      "speedup": 1.024579006468611
+    }
+  ],
+  "fallback_cases": 0,
+  "enabled": null,
+  "end_state": "scaffold",
+  "machine": "x86_64, 16 cores, Windows",
+  "markdown": "C:\\Dev\\Default Project\\OpenWire-new\\rust\\openwire-engine-rs\\report\\REPORT.md",
+  "svg": "C:\\Dev\\Default Project\\OpenWire-new\\rust\\openwire-engine-rs\\report\\card.svg"
+}
