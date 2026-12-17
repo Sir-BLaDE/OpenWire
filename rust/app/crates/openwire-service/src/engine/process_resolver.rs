@@ -6,12 +6,8 @@ use openwire_core::models::AppInfo;
 use crate::native::{process, version_info};
 
 /// Resolves a process id to a rich `AppInfo` and caches the results.
-/// Port of `ProcessResolver.cs`.
-///
-/// TODO(wave3-authenticode): signer extraction (`X509Certificate.CreateFromSignedFile`
-/// in C#) via crypt32 `CryptQueryObject` (CERT_QUERY_OBJECT_FILE /
-/// CERT_QUERY_CONTENT_PKCS7_SIGNED, constants verified in the SDK headers) is
-/// not wired yet; `is_signed`/`publisher` stay at defaults until then.
+/// Port of `ProcessResolver.cs`, including Authenticode signer extraction
+/// via crypt32 (see `native::authenticode`).
 #[derive(Default)]
 pub struct ProcessResolver {
     by_pid: Mutex<HashMap<i64, AppInfo>>,
@@ -105,7 +101,10 @@ fn build_from_path(path: &str) -> AppInfo {
         let version = first_non_empty(&[&vi.file_version, &vi.product_version]).unwrap_or("");
         info.version = version.trim().to_string();
     }
-    // TODO(wave3-authenticode): is_signed/publisher via CryptQueryObject.
+    if let Some(dn) = crate::native::authenticode::signer_subject_dn(path) {
+        info.is_signed = true;
+        info.publisher = crate::native::authenticode::extract_common_name(&dn);
+    }
     info
 }
 
@@ -143,5 +142,7 @@ mod tests {
         let info = resolver.read_fresh(r"C:\Windows\System32\kernel32.dll");
         assert_eq!(info.id, r"c:\windows\system32\kernel32.dll");
         assert!(!info.version.is_empty(), "{info:?}");
+        assert!(info.is_signed, "{info:?}");
+        assert!(info.publisher.to_lowercase().contains("microsoft"), "{info:?}");
     }
 }
