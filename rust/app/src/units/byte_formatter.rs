@@ -7,8 +7,8 @@ use std::process::ExitCode;
 
 use clap::ArgMatches;
 
-pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
-    let args: Vec<OsString> = matches
+pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
+    let _args: Vec<OsString> = _matches
         .get_many::<OsString>("args")
         .into_iter()
         .flatten()

@@ -3,7 +3,8 @@ use std::ffi::OsString;
 use clap::{Arg, Command, value_parser};
 
 /// The command `units::dispatch` gets when argv names no subcommand.
-pub const ROOT: &str = "openwire-service";
+/// Matches the `service` subcommand so that no-args routes to the same handler.
+pub const ROOT: &str = "service";
 
 fn rest() -> Arg {
     Arg::new("args")
@@ -13,8 +14,7 @@ fn rest() -> Arg {
         .value_parser(value_parser!(OsString))
 }
 
-/// Routes argv to a command. Anything this parser rejects runs the original, so it never
-/// has to match every way the original accepts its arguments.
+/// Parses argv into a command and its arguments.
 pub fn command() -> Command {
     Command::new(ROOT)
         .disable_help_flag(true)

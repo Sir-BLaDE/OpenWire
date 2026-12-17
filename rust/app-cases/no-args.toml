@@ -1,4 +1,4 @@
-bin.name = "no-args"
+bin.name = "service"
 args = []
-status.code = 127
+status.code = 4
 fs.sandbox = true

@@ -2,7 +2,7 @@
   "schema": "rust-anything-cases/1",
   "cases": {
     "no-args": {
-      "digest": "74fc5df48f852f7b6c28da8bc07462e2e69c331fd30a8bba9da2a7e2778a5eb8",
+      "digest": "a8c2a520ab39cd37ff1b6a87dcabb9f1be99ed92a297287a51af1978c9731e52",
       "wild": []
     }
   }

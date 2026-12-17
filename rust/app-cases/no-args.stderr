@@ -1,1 +1,1 @@
-front door: cannot run the original `rust/app/target/release/openwire-service.exe --no-elevate --selftest`: El sistema no puede encontrar la ruta especificada. (os error 3)
+Invalid or insecure data directory: SetNamedSecurityInfoW failed: error 5

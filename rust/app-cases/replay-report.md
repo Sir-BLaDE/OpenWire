@@ -4,6 +4,6 @@ Build: `'C:\Dev\Default Project\OpenWire-new\rust/app\target\debug\openwire-serv
 
 Passed: 1/1
 
-Fallback rate: 100.0% (1/1 cases answered by the original)
+Fallback rate: not reported by this build
 
 Every case matches.
