@@ -1,0 +1,190 @@
+use std::ffi::c_void;
+use std::fs::File;
+use std::os::windows::io::{AsRawHandle, FromRawHandle};
+
+use openwire_core::ipc::IpcChannel;
+
+/// The well-known local pipe name the engine listens on (`IpcTransport.PipeName`).
+pub const PIPE_NAME: &str = "OpenWire.Engine";
+
+const PIPE_ACCESS_DUPLEX: u32 = 0x3;
+const FILE_FLAG_FIRST_PIPE_INSTANCE: u32 = 0x0008_0000;
+const PIPE_TYPE_BYTE: u32 = 0;
+const PIPE_REJECT_REMOTE_CLIENTS: u32 = 0x8;
+const GENERIC_READ: u32 = 0x8000_0000;
+const GENERIC_WRITE: u32 = 0x4000_0000;
+const OPEN_EXISTING: u32 = 3;
+const ERROR_FILE_NOT_FOUND: u32 = 2;
+const ERROR_PIPE_BUSY: u32 = 231;
+const ERROR_PIPE_CONNECTED: u32 = 535;
+const INVALID_HANDLE_VALUE: isize = -1;
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn CreateNamedPipeW(
+        name: *const u16,
+        open_mode: u32,
+        pipe_mode: u32,
+        max_instances: u32,
+        out_buffer_size: u32,
+        in_buffer_size: u32,
+        default_time_out: u32,
+        security_attributes: *const c_void,
+    ) -> *mut c_void;
+    fn ConnectNamedPipe(handle: *mut c_void, overlapped: *mut c_void) -> i32;
+    fn CreateFileW(
+        file_name: *const u16,
+        desired_access: u32,
+        share_mode: u32,
+        security_attributes: *const c_void,
+        creation_disposition: u32,
+        flags_and_attributes: u32,
+        template_file: *mut c_void,
+    ) -> *mut c_void;
+    fn WaitNamedPipeW(name: *const u16, timeout_ms: u32) -> i32;
+    fn GetLastError() -> u32;
+}
+
+fn pipe_path(name: &str) -> Vec<u16> {
+    format!(r"\\.\pipe\{name}")
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect()
+}
+
+/// One created server pipe instance. TODO(wave3-acl): the production pipe
+/// carries a custom security descriptor (deny Network, authorized-user
+/// ReadWrite, Administrators/SYSTEM FullControl) like `IpcTransport.cs`;
+/// this first cut uses the default DACL plus the first-instance flag so a
+/// squatting process fails closed. See `rust/research/storage-security-dpapi.md`
+/// for the shared DACL-builder plan.
+pub struct PipeServer {
+    file: File,
+}
+
+impl PipeServer {
+    pub fn create(name: &str, first_instance: bool) -> Result<Self, String> {
+        let wide = pipe_path(name);
+        let mut open_mode = PIPE_ACCESS_DUPLEX;
+        if first_instance {
+            open_mode |= FILE_FLAG_FIRST_PIPE_INSTANCE;
+        }
+        let handle = unsafe {
+            CreateNamedPipeW(
+                wide.as_ptr(),
+                open_mode,
+                PIPE_TYPE_BYTE | PIPE_REJECT_REMOTE_CLIENTS,
+                8,
+                0,
+                0,
+                0,
+                std::ptr::null(),
+            )
+        };
+        if handle as isize == INVALID_HANDLE_VALUE {
+            let err = unsafe { GetLastError() };
+            return Err(format!("CreateNamedPipeW({name}) failed: error {err}"));
+        }
+        Ok(Self {
+            file: unsafe { File::from_raw_handle(handle) },
+        })
+    }
+
+    /// Block until a client connects.
+    pub fn connect(&self) -> Result<(), String> {
+        let ok = unsafe {
+            ConnectNamedPipe(
+                AsRawHandle::as_raw_handle(&self.file),
+                std::ptr::null_mut(),
+            )
+        };
+        if ok != 0 {
+            return Ok(());
+        }
+        let err = unsafe { GetLastError() };
+        if err == ERROR_PIPE_CONNECTED {
+            Ok(())
+        } else {
+            Err(format!("ConnectNamedPipe failed: error {err}"))
+        }
+    }
+
+    pub fn into_channel(self) -> IpcChannel<File> {
+        IpcChannel::new(self.file)
+    }
+}
+
+/// Connect to the engine pipe, waiting up to `timeout_ms` for it to appear.
+pub fn connect_client(name: &str, timeout_ms: u32) -> Result<IpcChannel<File>, String> {
+    let wide = pipe_path(name);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms as u64);
+    loop {
+        let handle = unsafe {
+            CreateFileW(
+                wide.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                0,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                0,
+                std::ptr::null_mut(),
+            )
+        };
+        if handle as isize != INVALID_HANDLE_VALUE {
+            let file = unsafe { File::from_raw_handle(handle) };
+            return Ok(IpcChannel::new(file));
+        }
+        let err = unsafe { GetLastError() };
+        if err != ERROR_FILE_NOT_FOUND && err != ERROR_PIPE_BUSY {
+            return Err(format!("CreateFileW({name}) failed: error {err}"));
+        }
+        if std::time::Instant::now() >= deadline {
+            return Err(format!("timed out waiting for pipe {name}"));
+        }
+        let waited = unsafe { WaitNamedPipeW(wide.as_ptr(), 250) };
+        if waited == 0 {
+            let err = unsafe { GetLastError() };
+            if err != ERROR_PIPE_BUSY && err != ERROR_FILE_NOT_FOUND {
+                return Err(format!("WaitNamedPipeW({name}) failed: error {err}"));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openwire_core::ipc::{HelloRequest, IpcMessage};
+    use std::sync::mpsc;
+
+    #[test]
+    fn pipe_roundtrip() {
+        let name = format!("OpenWire.Test.{}", std::process::id());
+        let server = PipeServer::create(&name, true).expect("create pipe");
+        let (tx, rx) = mpsc::channel::<String>();
+        let client_name = name.clone();
+        let client_thread = std::thread::spawn(move || {
+            let channel = connect_client(&client_name, 5000).expect("client connect");
+            let request = channel.receive().expect("receive ok").expect("some message");
+            tx.send(request.type_name().to_string()).unwrap();
+            channel
+                .send(&IpcMessage::HelloRequest(HelloRequest {
+                    correlation_id: Some("c9".into()),
+                    client_version: "test".into(),
+                }))
+                .expect("client send");
+        });
+        server.connect().expect("server connect");
+        let channel = server.into_channel();
+        channel
+            .send(&IpcMessage::HelloRequest(HelloRequest {
+                correlation_id: Some("c1".into()),
+                client_version: "1.0.1".into(),
+            }))
+            .expect("server send");
+        assert_eq!(rx.recv().unwrap(), "hello");
+        let response = channel.receive().expect("receive ok").expect("some message");
+        assert_eq!(response.correlation_id(), Some("c9"));
+        client_thread.join().unwrap();
+    }
+}
