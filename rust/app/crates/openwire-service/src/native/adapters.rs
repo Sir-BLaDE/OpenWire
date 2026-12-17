@@ -13,7 +13,6 @@ extern "system" {
     ) -> u32;
     fn GetIfTable2(table: *mut *mut c_void) -> u32;
     fn FreeMibTable(table: *const c_void);
-    fn SendARP(dest_ip: u32, source_ip: u32, mac_addr: *mut u8, mac_len: *mut u32) -> u32;
 }
 
 const AF_INET: u32 = 2;
@@ -205,19 +204,6 @@ pub fn get_interface_stats() -> HashMap<i64, (u64, u64)> {
         FreeMibTable(table);
     }
     stats
-}
-
-/// Resolve a gateway IPv4 to its MAC via SendARP (None on any failure).
-pub fn send_arp(dest: &Ipv4Addr) -> Option<[u8; 6]> {
-    let dest_u32 = u32::from_le_bytes(dest.octets());
-    let mut mac = [0u8; 6];
-    let mut len: u32 = 6;
-    let rc = unsafe { SendARP(dest_u32, 0, mac.as_mut_ptr(), &mut len) };
-    if rc == NO_ERROR && len >= 6 && mac.iter().any(|b| *b != 0) {
-        Some(mac)
-    } else {
-        None
-    }
 }
 
 #[cfg(test)]

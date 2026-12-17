@@ -1,6 +1,6 @@
 use std::net::Ipv4Addr;
 
-use crate::native::{adapters, wlan};
+use crate::native::{adapters, arp, wlan};
 
 use super::interface_traffic_monitor::{IF_OPER_STATUS_UP, IF_TYPE_LOOPBACK, IF_TYPE_TUNNEL};
 
@@ -71,7 +71,7 @@ fn primary_interface(adapters: &[adapters::AdapterInfo]) -> Option<&adapters::Ad
 
 fn gateway_mac(nic: &adapters::AdapterInfo) -> Option<String> {
     let gateway = nic.gateways_ipv4.first().copied()?;
-    let mac = adapters::send_arp(&gateway)?;
+    let mac = arp::send_arp(&gateway)?;
     Some(
         mac.iter()
             .map(|b| format!("{b:02X}"))

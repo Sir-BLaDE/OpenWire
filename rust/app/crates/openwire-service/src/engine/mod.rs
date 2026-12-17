@@ -5,6 +5,7 @@ pub mod etw_counters;
 pub mod geo_ip_resolver;
 pub mod hardware_monitor;
 pub mod hardware_inventory;
+pub mod integrity_monitor;
 pub mod interface_traffic_monitor;
 pub mod local_address;
 pub mod network_identity;

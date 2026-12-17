@@ -1,7 +1,9 @@
 pub mod adapters;
+pub mod arp;
 pub mod authenticode;
 pub mod etw;
 pub mod iphlpapi;
+pub mod network_list;
 pub mod pdh;
 pub mod process_info;
 pub mod process;
