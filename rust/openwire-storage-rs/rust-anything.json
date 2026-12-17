@@ -1,0 +1,143 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/OpenWire.Service/Storage/",
+  "language": "csharp",
+  "kind": "ffi",
+  "crate_name": "openwire-storage-rs",
+  "exports": [
+    {
+      "name": "IsProtected",
+      "file": "src/OpenWire.Service/Storage/SettingsSecretProtector.cs",
+      "line": 13,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "string"
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "bool",
+      "prototype": "OpenWire.Service.Storage.SettingsSecretProtector.IsProtected(string value)"
+    },
+    {
+      "name": "Protect",
+      "file": "src/OpenWire.Service/Storage/SettingsSecretProtector.cs",
+      "line": 16,
+      "params": [
+        {
+          "name": "plaintext",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "native_type": "string?"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "string",
+      "prototype": "OpenWire.Service.Storage.SettingsSecretProtector.Protect(string? plaintext)"
+    },
+    {
+      "name": "Unprotect",
+      "file": "src/OpenWire.Service/Storage/SettingsSecretProtector.cs",
+      "line": 31,
+      "params": [
+        {
+          "name": "persisted",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "native_type": "string?"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "string",
+      "prototype": "OpenWire.Service.Storage.SettingsSecretProtector.Unprotect(string? persisted)"
+    },
+    {
+      "name": "PrepareDataDirectory",
+      "file": "src/OpenWire.Service/Storage/StorageSecurity.cs",
+      "line": 11,
+      "params": [
+        {
+          "name": "selectedDirectory",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "string"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "string",
+      "prototype": "OpenWire.Service.Storage.StorageSecurity.PrepareDataDirectory(string selectedDirectory)"
+    },
+    {
+      "name": "EnsurePrivateDirectory",
+      "file": "src/OpenWire.Service/Storage/StorageSecurity.cs",
+      "line": 53,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "string"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "string",
+      "prototype": "OpenWire.Service.Storage.StorageSecurity.EnsurePrivateDirectory(string path)"
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "NormalizeLocalDirectory",
+      "file": "src/OpenWire.Service/Storage/StorageSecurity.cs",
+      "line": 21,
+      "reason": "reads the environment (`Path.GetFullPath`): the recording would hold this machine's value"
+    },
+    {
+      "name": "EnsurePrivateFile",
+      "file": "src/OpenWire.Service/Storage/StorageSecurity.cs",
+      "line": 68,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "WritePrivateTextFileAtomic",
+      "file": "src/OpenWire.Service/Storage/StorageSecurity.cs",
+      "line": 88,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "RejectReparseFile",
+      "file": "src/OpenWire.Service/Storage/StorageSecurity.cs",
+      "line": 120,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    }
+  ],
+  "end_state": "scaffold"
+}
