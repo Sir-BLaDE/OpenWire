@@ -111,6 +111,7 @@ struct OpenWireApp {
     notify_cached: bool,
     graph_app_filter: String,
     autostart_error: Option<String>,
+    profile_name_draft: String,
     quota_app_id: String,
     quota_exe: String,
     quota_limit: i64,
@@ -168,6 +169,7 @@ impl OpenWireApp {
             notify_cached: true,
             graph_app_filter: String::new(),
             autostart_error: None,
+            profile_name_draft: String::new(),
             quota_app_id: String::new(),
             quota_exe: String::new(),
             quota_limit: 1_000_000_000,
@@ -1262,8 +1264,52 @@ impl OpenWireApp {
                     ));
                     self.last_poll = Instant::now() - Duration::from_secs(10);
                 }
+                if !profile.name.eq_ignore_ascii_case("Default") && ui.button("Borrar").clicked() {
+                    let name = profile.name.clone();
+                    self.send(IpcMessage::DeleteFirewallProfileRequest(
+                        openwire_core::ipc::DeleteFirewallProfileRequest {
+                            correlation_id: None,
+                            name,
+                        },
+                    ));
+                    self.last_poll = Instant::now() - Duration::from_secs(10);
+                }
             });
         }
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut self.profile_name_draft)
+                    .hint_text("Nombre del nuevo perfil")
+                    .desired_width(200.0),
+            );
+            if ui.button("Guardar perfil con el modo y bloqueos actuales").clicked() {
+                let name = self.profile_name_draft.trim().to_string();
+                if !name.is_empty() {
+                    let profile = openwire_core::models::FirewallProfile {
+                        name: name.clone(),
+                        mode: fw.status.mode,
+                        blocked_apps: fw
+                            .rules
+                            .iter()
+                            .map(|r| openwire_core::models::FirewallProfileRule {
+                                app_id: r.app_id.clone(),
+                                block_incoming: r.block_incoming,
+                                block_outgoing: r.block_outgoing,
+                            })
+                            .collect(),
+                        ..Default::default()
+                    };
+                    self.send(IpcMessage::SaveFirewallProfileRequest(
+                        openwire_core::ipc::SaveFirewallProfileRequest {
+                            correlation_id: None,
+                            profile,
+                        },
+                    ));
+                    self.profile_name_draft = name;
+                    self.last_poll = Instant::now() - Duration::from_secs(10);
+                }
+            }
+        });
         ui.add_space(6.0);
         ui.heading("Aplicaciones");
         egui::ScrollArea::vertical().show(ui, |ui| {
