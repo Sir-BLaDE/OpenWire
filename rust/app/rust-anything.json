@@ -1,0 +1,19 @@
+{
+  "schema": "rust-anything/front-door@1",
+  "name": "openwire-service",
+  "commands": [
+    "app",
+    "service"
+  ],
+  "units": [
+    {
+      "name": "byte-formatter",
+      "crate": "byte-formatter-rs",
+      "path": "../byte-formatter-rs",
+      "commands": [
+        "service"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_BYTE_FORMATTER"
+    }
+  ]
+}

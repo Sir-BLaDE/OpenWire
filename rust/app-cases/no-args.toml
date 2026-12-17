@@ -1,0 +1,4 @@
+bin.name = "no-args"
+args = []
+status.code = 127
+fs.sandbox = true

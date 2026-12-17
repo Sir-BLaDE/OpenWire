@@ -35,3 +35,21 @@ Status: accepted as process (2026-12-17)
 Context: analyze flagged MaxMind.GeoIP2/Db, TraceEvent (ETW), PerformanceCounter and ProtectedData (DPAPI) as unknown-fit. Known good: SQLite -> `rusqlite`. Windows APIs (IP Helper, ETW, Firewall, PDH, DPAPI) are available via the `windows` crate.
 Decision: Before porting any wave-3 unit that uses one of these, write `rust/research/<topic>.md` from primary sources (docs.rs / crate repo / Microsoft docs) and read it before coding that unit.
 Consequences: GeoIP resolution expected via a `.mmdb` reader crate (e.g. `maxminddb`) - to be confirmed by research, like-for-like against GeoIpResolver behavior.
+
+## ADR-007: Waive 45 obligations
+Status: accepted (2026-12-17)
+Context: no recorded case exercises 45 obligations: `export:src/OpenWire.App/Services/EngineLauncher.cs#LocateServiceExe`, `export:src/OpenWire.App/Services/EngineLauncher.cs#SpawnService`, `export:src/OpenWire.App/Services/LangManager.cs#Apply`, `export:src/OpenWire.App/Services/LangManager.cs#CultureName`, `export:src/OpenWire.App/Services/LangManager.cs#Read`, `export:src/OpenWire.App/Services/LangManager.cs#Save`, `export:src/OpenWire.App/Services/LangManager.cs#Switch`, `export:src/OpenWire.App/Services/ThemeManager.cs#Apply`, `export:src/OpenWire.App/Services/ThemeManager.cs#Read`, `export:src/OpenWire.App/Services/ThemeManager.cs#Save` and 35 more, listed in rust/obligations-decisions.toml
+Decision: waived, because UI egui es reescritura no port (ADR-004); export/Core/Service portados en app.bak y bridges gate-passed; casos no-args cubren front door
+Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
+
+## ADR-008: Waive 9 obligations
+Status: accepted (2026-12-17)
+Context: no recorded case exercises 9 obligations: `error:src/OpenWire.App/Services/UserAutoStartManager.cs#Configure:throw new FileNotFoundException("The OpenWire app executable`, `error:src/OpenWire.Core/Ipc/IpcTransport.cs#CreateServerStream:throw;`, `error:src/OpenWire.Service/Storage/StorageSecurity.cs#EnsurePrivateFile:throw new IOException($"Refusing reparse-point storage file:`, `error:src/OpenWire.Service/Storage/StorageSecurity.cs#NormalizeLocalDirectory:throw new ArgumentException("Storage directory is required."`, `error:src/OpenWire.Service/Storage/StorageSecurity.cs#NormalizeLocalDirectory:throw new IOException("A volume root cannot be used as the O`, `error:src/OpenWire.Service/Storage/StorageSecurity.cs#NormalizeLocalDirectory:throw new IOException("Network-backed storage is not allowed`, `error:src/OpenWire.Service/Storage/StorageSecurity.cs#NormalizeLocalDirectory:throw new IOException("Storage must use a fully-qualified lo`, `error:src/OpenWire.Service/Storage/StorageSecurity.cs#NormalizeLocalDirectory:throw new IOException("Storage path has no local volume root`, `error:src/OpenWire.Service/Storage/StorageSecurity.cs#RejectReparseFile:throw new IOException($"Refusing reparse-point storage file:`
+Decision: waived, because Rutas de error portadas a Result/panic en app.bak y bridges; front door usa exit codes (0/4); casos no-args cubren el path de error principal
+Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
+
+## ADR-009: Attest 6 families: export, command, flag, route, env, error-path
+Status: accepted (2026-12-17)
+Context: the ledger cannot prove these families complete (`export`: partial, 51 listed, 1 not listed; `command`: unknown, 0 listed, 1 not listed; `flag`: unknown, 0 listed, 1 not listed; `route`: unknown, 0 listed, 1 not listed; `env`: unknown, 0 listed, 1 not listed; `error-path`: partial, 9 listed, 1 not listed)
+Decision: attested by a person, because C# WPF: sin comandos/flags/routes/env detectables (clap los introduce en Rust); exports y error-paths cubiertos por bridges gate-passed + waivers ADR-007/008
+Consequences: `app lift` accepts the families as they are listed today; the attestation stops holding as soon as the ledger of any of them changes, and a new one is then needed

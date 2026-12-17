@@ -1,0 +1,13 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "no-args",
+  "run": [
+    "rust/app/target/debug/openwire-service.exe",
+    "--no-elevate",
+    "--selftest"
+  ],
+  "timeout_secs": 60,
+  "recorded": [
+    "no-args"
+  ]
+}
