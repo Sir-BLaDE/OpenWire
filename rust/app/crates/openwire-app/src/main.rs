@@ -92,6 +92,13 @@ struct OpenWireApp {
     renaming_device: Option<String>,
     rename_text: String,
     graph_app_filter: String,
+    quota_app_id: String,
+    quota_exe: String,
+    quota_limit: i64,
+    quota_period: openwire_core::models::QuotaPeriod,
+    quota_auto_block: bool,
+    list_name: String,
+    list_url: String,
     storage: Option<StorageInfo>,
     confirm_clear_all: bool,
     relocate_dir: String,
@@ -135,6 +142,13 @@ impl OpenWireApp {
             renaming_device: None,
             rename_text: String::new(),
             graph_app_filter: String::new(),
+            quota_app_id: String::new(),
+            quota_exe: String::new(),
+            quota_limit: 1_000_000_000,
+            quota_period: openwire_core::models::QuotaPeriod::Monthly,
+            quota_auto_block: false,
+            list_name: String::new(),
+            list_url: String::new(),
             storage: None,
             confirm_clear_all: false,
             relocate_dir: String::new(),
@@ -388,6 +402,16 @@ impl eframe::App for OpenWireApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.drain_messages();
         self.poll();
+        let theme = self
+            .settings_edit
+            .as_ref()
+            .map(|s| s.theme.clone())
+            .unwrap_or_default();
+        if theme.eq_ignore_ascii_case("light") || theme.eq_ignore_ascii_case("claro") {
+            ctx.set_visuals(egui::Visuals::light());
+        } else {
+            ctx.set_visuals(egui::Visuals::dark());
+        }
         ctx.request_repaint_after(Duration::from_millis(250));
 
         egui::SidePanel::left("nav")
@@ -1085,6 +1109,109 @@ impl OpenWireApp {
                         .password(true)
                         .desired_width(280.0),
                 );
+            });
+            ui.separator();
+            ui.label(RichText::new("Cuotas por aplicación").strong());
+            let mut remove_quota: Vec<usize> = Vec::new();
+            for (idx, quota) in s.app_quotas.iter_mut().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&quota.app_name).strong());
+                    ui.add(egui::DragValue::new(&mut quota.limit_bytes));
+                    egui::ComboBox::from_id_salt(format!("quota-period-{idx}"))
+                        .selected_text(format!("{:?}", quota.period))
+                        .show_ui(ui, |ui| {
+                            for period in [
+                                openwire_core::models::QuotaPeriod::Daily,
+                                openwire_core::models::QuotaPeriod::Weekly,
+                                openwire_core::models::QuotaPeriod::Monthly,
+                            ] {
+                                ui.selectable_value(&mut quota.period, period, format!("{period:?}"));
+                            }
+                        });
+                    ui.checkbox(&mut quota.auto_block, "bloquear al superar");
+                    if ui.button("×").clicked() {
+                        remove_quota.push(idx);
+                    }
+                });
+            }
+            for idx in remove_quota.iter().rev() {
+                s.app_quotas.remove(*idx);
+            }
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.quota_app_id).hint_text("appId (ruta exe en minúsculas)"));
+                ui.add(egui::TextEdit::singleline(&mut self.quota_exe).hint_text(r"Ruta exe completa"));
+                ui.add(egui::DragValue::new(&mut self.quota_limit).range(1..=i64::MAX));
+                egui::ComboBox::from_id_salt("quota-new-period")
+                    .selected_text(format!("{:?}", self.quota_period))
+                    .show_ui(ui, |ui| {
+                        for period in [
+                            openwire_core::models::QuotaPeriod::Daily,
+                            openwire_core::models::QuotaPeriod::Weekly,
+                            openwire_core::models::QuotaPeriod::Monthly,
+                        ] {
+                            ui.selectable_value(&mut self.quota_period, period, format!("{period:?}"));
+                        }
+                    });
+                ui.checkbox(&mut self.quota_auto_block, "auto-bloquear");
+                if ui.button("Añadir cuota").clicked() {
+                    let app_id = self.quota_app_id.trim().to_string();
+                    if !app_id.is_empty() {
+                        let exe = self.quota_exe.trim().to_string();
+                        s.app_quotas.push(openwire_core::models::AppQuota {
+                            app_id: app_id.to_lowercase(),
+                            app_name: exe
+                                .rsplit(['\\', '/'])
+                                .next()
+                                .unwrap_or("App")
+                                .trim_end_matches(".exe")
+                                .to_string(),
+                            executable_path: exe,
+                            limit_bytes: self.quota_limit.max(1),
+                            period: self.quota_period,
+                            auto_block: self.quota_auto_block,
+                        });
+                        self.quota_app_id.clear();
+                        self.quota_exe.clear();
+                    }
+                }
+            });
+            ui.separator();
+            ui.label(RichText::new("Listas de bloqueo (hosts)").strong());
+            let mut remove_list: Vec<usize> = Vec::new();
+            for (idx, list) in s.blocklists.iter_mut().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut list.enabled, "");
+                    ui.label(RichText::new(&list.name).strong());
+                    ui.add(egui::TextEdit::singleline(&mut list.url).desired_width(360.0));
+                    if list.is_preset {
+                        ui.label(RichText::new("preset").color(Color32::GRAY));
+                    } else if ui.button("×").clicked() {
+                        remove_list.push(idx);
+                    }
+                });
+            }
+            for idx in remove_list.iter().rev() {
+                s.blocklists.remove(*idx);
+            }
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.list_name).hint_text("Nombre"));
+                ui.add(egui::TextEdit::singleline(&mut self.list_url).hint_text("https://…/hosts"));
+                if ui.button("Añadir lista").clicked() {
+                    let url = self.list_url.trim().to_string();
+                    let name = self.list_name.trim().to_string();
+                    if url.starts_with("https://") && !name.is_empty() {
+                        let id = format!("custom-{}", s.blocklists.len() + 1);
+                        s.blocklists.push(openwire_core::models::BlocklistSubscription {
+                            id,
+                            name,
+                            url,
+                            enabled: true,
+                            is_preset: false,
+                        });
+                        self.list_name.clear();
+                        self.list_url.clear();
+                    }
+                }
             });
         }
         ui.separator();
