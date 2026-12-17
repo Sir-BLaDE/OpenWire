@@ -6,9 +6,6 @@ license.workspace = true
 
 [dependencies]
 openwire-core = { path = "../openwire-core" }
-# Temporary: the pipe client lives in the service crate for now; it moves to
-# openwire-core with the transport before lift (wave 5).
-openwire-service = { path = "../openwire-service" }
 eframe = "0.32"
 egui = "0.32"
 tray-icon = "0.22"

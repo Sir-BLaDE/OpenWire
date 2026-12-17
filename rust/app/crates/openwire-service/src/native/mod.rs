@@ -8,6 +8,6 @@ pub mod pdh;
 pub mod process_info;
 pub mod security;
 pub mod process;
-pub mod registry;
+pub use openwire_core::native::registry;
 pub mod version_info;
 pub mod wlan;

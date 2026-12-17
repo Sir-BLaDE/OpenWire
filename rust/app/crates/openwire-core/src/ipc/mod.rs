@@ -1,10 +1,12 @@
 pub mod channel;
 pub mod events;
 pub mod peer_identity;
+pub mod pipe_io;
 pub mod requests;
 pub mod responses;
 
 pub use channel::{IpcChannel, MAX_MESSAGE_BYTES};
+pub use pipe_io::{connect_pipe_client, PipeIo, PIPE_NAME};
 
 pub use events::*;
 pub use requests::*;

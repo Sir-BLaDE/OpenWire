@@ -26,7 +26,7 @@ struct FirewallPrompt {
     remote_address: String,
     remote_port: i64,
 }
-use openwire_service::ipc::transport::{connect_client, PipeIo, PIPE_NAME};
+use openwire_core::ipc::{connect_pipe_client, PipeIo, PIPE_NAME};
 
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -380,8 +380,8 @@ fn autostart_is_enabled() -> bool {
     let Some(expected) = expected_autostart_command() else {
         return false;
     };
-    match openwire_service::native::registry::read_string_value(
-        openwire_service::native::registry::HKEY_CURRENT_USER,
+    match openwire_core::native::registry::read_string_value(
+        openwire_core::native::registry::HKEY_CURRENT_USER,
         RUN_KEY,
         RUN_VALUE,
     ) {
@@ -395,8 +395,8 @@ fn autostart_configure(enabled: bool) -> (bool, Option<String>) {
         let Some(command) = expected_autostart_command() else {
             return (false, Some("No se localizó el ejecutable de OpenWire.".to_string()));
         };
-        if !openwire_service::native::registry::set_string_value(
-            openwire_service::native::registry::HKEY_CURRENT_USER,
+        if !openwire_core::native::registry::set_string_value(
+            openwire_core::native::registry::HKEY_CURRENT_USER,
             RUN_KEY,
             RUN_VALUE,
             &command,
@@ -404,8 +404,8 @@ fn autostart_configure(enabled: bool) -> (bool, Option<String>) {
             return (autostart_is_enabled(), Some("No se pudo escribir la clave Run.".to_string()));
         }
     } else {
-        let _ = openwire_service::native::registry::delete_value(
-            openwire_service::native::registry::HKEY_CURRENT_USER,
+        let _ = openwire_core::native::registry::delete_value(
+            openwire_core::native::registry::HKEY_CURRENT_USER,
             RUN_KEY,
             RUN_VALUE,
         );
@@ -512,11 +512,11 @@ fn try_launch_engine() {
 fn connection_loop(tx: Sender<IpcMessage>, channel_tx: Sender<Arc<IpcChannel<PipeIo>>>) {
     // If the engine is not reachable at startup, launch it elevated once
     // (it self-elevates via runas and validates our --parent-app identity).
-    if connect_client(PIPE_NAME, 500).is_err() {
+    if connect_pipe_client(PIPE_NAME, 500).is_err() {
         try_launch_engine();
     }
     loop {
-        let channel = match connect_client(PIPE_NAME, 3000) {
+        let channel = match connect_pipe_client(PIPE_NAME, 3000) {
             Ok(channel) => Arc::new(channel),
             Err(_) => {
                 std::thread::sleep(Duration::from_secs(1));
