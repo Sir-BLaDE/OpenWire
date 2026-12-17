@@ -7,11 +7,12 @@ use egui::{Color32, RichText, Stroke};
 
 use openwire_core::ipc::{
     AckAlertRequest, GetAlertsRequest, GetConnectionsRequest, GetDevicesRequest, GetGraphRequest,
-    GetStatusRequest, GetUsageRequest, HelloRequest, HelloResponse, IpcChannel, IpcMessage,
-    SubscribeLiveRequest, UsageResponse,
+    GetHardwareRequest, GetInsightsRequest, GetStatusRequest, GetUsageRequest, HelloRequest,
+    HelloResponse, IpcChannel, IpcMessage, SetUiActiveRequest, SubscribeLiveRequest, UsageResponse,
 };
 use openwire_core::models::{
-    Alert, ConnectionInfo, Device, EngineStatus, GraphRange, TrafficSeries, UsageGroupBy,
+    Alert, ConnectionInfo, Device, EngineStatus, GraphRange, HardwareSnapshot, InsightsReport,
+    TrafficSeries, UsageGroupBy,
 };
 use openwire_service::ipc::transport::{connect_client, PipeIo, PIPE_NAME};
 
@@ -68,6 +69,10 @@ struct OpenWireApp {
     connections: Vec<ConnectionInfo>,
     alerts: Vec<Alert>,
     devices: Vec<Device>,
+    hardware: Option<HardwareSnapshot>,
+    hardware_stream: Option<(String, i64)>,
+    insights: Option<InsightsReport>,
+    insights_range: GraphRange,
     range: GraphRange,
     down_history: VecDeque<f64>,
     up_history: VecDeque<f64>,
@@ -97,6 +102,10 @@ impl OpenWireApp {
             connections: Vec::new(),
             alerts: Vec::new(),
             devices: Vec::new(),
+            hardware: None,
+            hardware_stream: None,
+            insights: None,
+            insights_range: GraphRange::Week,
             range: GraphRange::FiveMinutes,
             down_history: VecDeque::new(),
             up_history: VecDeque::new(),
@@ -151,6 +160,27 @@ impl OpenWireApp {
             Tab::Things => {
                 self.send(IpcMessage::GetDevicesRequest(GetDevicesRequest::default()));
             }
+            Tab::Analytics => {
+                self.send(IpcMessage::GetInsightsRequest(GetInsightsRequest {
+                    correlation_id: None,
+                    range: self.insights_range,
+                    from_unix: 0,
+                    to_unix: 0,
+                }));
+            }
+            Tab::Hardware => {
+                let (stream_id, after) = self
+                    .hardware_stream
+                    .clone()
+                    .map(|(id, seq)| (Some(id), seq))
+                    .unwrap_or((None, 0));
+                self.send(IpcMessage::GetHardwareRequest(GetHardwareRequest {
+                    correlation_id: None,
+                    history_stream_id: stream_id,
+                    after_history_sequence: after,
+                    omit_details: false,
+                }));
+            }
             _ => {}
         }
     }
@@ -175,6 +205,30 @@ impl OpenWireApp {
             IpcMessage::ConnectionsResponse(resp) => self.connections = resp.connections,
             IpcMessage::AlertsResponse(resp) => self.alerts = resp.alerts,
             IpcMessage::DevicesResponse(resp) => self.devices = resp.devices,
+            IpcMessage::InsightsResponse(resp) => self.insights = Some(resp.report),
+            IpcMessage::HardwareResponse(resp) => {
+                if let Some(id) = &resp.hardware.history_stream_id {
+                    self.hardware_stream = Some((id.clone(), resp.hardware.latest_history_sequence));
+                }
+                match &mut self.hardware {
+                    Some(existing) if !resp.hardware.history_reset => {
+                        existing.cpu_percent = resp.hardware.cpu_percent;
+                        existing.memory_percent = resp.hardware.memory_percent;
+                        existing.memory_used_bytes = resp.hardware.memory_used_bytes;
+                        existing.memory_total_bytes = resp.hardware.memory_total_bytes;
+                        existing.disk_read_bytes_per_sec = resp.hardware.disk_read_bytes_per_sec;
+                        existing.disk_write_bytes_per_sec = resp.hardware.disk_write_bytes_per_sec;
+                        existing.gpu_percent = resp.hardware.gpu_percent;
+                        existing.gpu_memory_used_bytes = resp.hardware.gpu_memory_used_bytes;
+                        existing.history_stream_id = resp.hardware.history_stream_id.clone();
+                        existing.latest_history_sequence = resp.hardware.latest_history_sequence;
+                        existing.processes = resp.hardware.processes.clone();
+                        existing.resources = resp.hardware.resources.clone();
+                        existing.history.extend(resp.hardware.history.clone());
+                    }
+                    _ => self.hardware = Some(resp.hardware),
+                }
+            }
             IpcMessage::AlertRaisedEvent(evt) => {
                 self.alerts.insert(0, evt.alert);
                 self.alerts.truncate(200);
@@ -270,6 +324,11 @@ impl eframe::App for OpenWireApp {
                     if ui.selectable_label(selected, tab.label()).clicked() {
                         self.tab = tab;
                         self.last_poll = Instant::now() - Duration::from_secs(10);
+                        let active = tab == Tab::Hardware;
+                        self.send(IpcMessage::SetUiActiveRequest(SetUiActiveRequest {
+                            correlation_id: None,
+                            active,
+                        }));
                     }
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
@@ -286,8 +345,8 @@ impl eframe::App for OpenWireApp {
             Tab::Firewall => placeholder(ui, "Firewall", "Perfiles y reglas del firewall llegan en el siguiente incremento."),
             Tab::Things => self.show_things(ui),
             Tab::Alerts => self.show_alerts(ui),
-            Tab::Analytics => placeholder(ui, "Analíticas", "Informes y anomalías llegan en el siguiente incremento."),
-            Tab::Hardware => placeholder(ui, "Hardware", "CPU/memoria/GPU/disco llegan en el siguiente incremento."),
+            Tab::Analytics => self.show_analytics(ui),
+            Tab::Hardware => self.show_hardware(ui),
             Tab::Settings => placeholder(ui, "Ajustes", "Los ajustes llegan en el siguiente incremento."),
         });
     }
@@ -559,6 +618,162 @@ impl OpenWireApp {
             }
         });
     }
+}
+
+impl OpenWireApp {
+    fn show_hardware(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Hardware");
+        let Some(hw) = &self.hardware else {
+            ui.label("Sin datos todavía.");
+            return;
+        };
+        let hw = hw.clone();
+        bar_row(ui, "CPU", hw.cpu_percent);
+        bar_row(ui, "Memoria", hw.memory_percent);
+        bar_row(ui, "GPU", hw.gpu_percent);
+        ui.horizontal(|ui| {
+            ui.label(format!(
+                "RAM {} / {}",
+                fmt_bytes(hw.memory_used_bytes),
+                fmt_bytes(hw.memory_total_bytes)
+            ));
+            ui.label(format!(
+                "Disco ↓ {} ↑ {}",
+                fmt_rate(hw.disk_read_bytes_per_sec),
+                fmt_rate(hw.disk_write_bytes_per_sec)
+            ));
+            ui.label(format!("VRAM {}", fmt_bytes(hw.gpu_memory_used_bytes)));
+        });
+        ui.add_space(6.0);
+        for res in &hw.resources {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("[{}]", res.kind)).strong());
+                ui.label(&res.name);
+                if !res.detail.is_empty() {
+                    ui.label(RichText::new(&res.detail).color(Color32::GRAY));
+                }
+                if let Some(pct) = res.percent {
+                    ui.label(format!("{pct:.0}%"));
+                }
+            });
+        }
+        ui.add_space(8.0);
+        ui.heading("Procesos por recursos");
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for proc in &hw.processes {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&proc.name).strong());
+                    ui.label(format!("CPU {:.0}%", proc.cpu_percent));
+                    ui.label(format!("RAM {}", fmt_bytes(proc.memory_bytes)));
+                    if proc.gpu_percent > 0.0 {
+                        ui.label(format!("GPU {:.0}%", proc.gpu_percent));
+                    }
+                    if proc.disk_bytes_per_sec > 0.0 {
+                        ui.label(fmt_rate(proc.disk_bytes_per_sec));
+                    }
+                });
+            }
+            if hw.processes.is_empty() {
+                ui.label("Sin procesos (detalles omitidos).");
+            }
+        });
+    }
+
+    fn show_analytics(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.heading("Analíticas");
+            ui.add_space(12.0);
+            for (label, range) in [
+                ("Día", GraphRange::Day),
+                ("Semana", GraphRange::Week),
+                ("Mes", GraphRange::Month),
+            ] {
+                if ui.selectable_label(self.insights_range == range, label).clicked() {
+                    self.insights_range = range;
+                    self.last_poll = Instant::now() - Duration::from_secs(10);
+                }
+            }
+        });
+        let Some(report) = &self.insights else {
+            ui.label("Sin datos todavía.");
+            return;
+        };
+        let report = report.clone();
+        ui.label(format!(
+            "Total {} (↓ {} · ↑ {}) · Apps {} · Días activos {}",
+            fmt_bytes(report.total_bytes()),
+            fmt_bytes(report.total_bytes_in),
+            fmt_bytes(report.total_bytes_out),
+            report.active_apps,
+            report.active_days
+        ));
+        if report.previous_total_bytes > 0 {
+            ui.label(format!(
+                "Vs. periodo anterior: {:.0}% ({})",
+                report.change_fraction * 100.0,
+                fmt_bytes(report.previous_total_bytes)
+            ));
+        }
+        if report.busiest_hour >= 0 {
+            ui.label(format!("Hora más activa: {:02}:00", report.busiest_hour));
+        }
+        ui.add_space(6.0);
+        // Hour-of-day bars (only hours with traffic).
+        let peak = report
+            .hour_of_day
+            .iter()
+            .map(|h| h.total() as f64)
+            .fold(1.0f64, f64::max);
+        for hour in &report.hour_of_day {
+            if hour.total() == 0 {
+                continue;
+            }
+            ui.horizontal(|ui| {
+                ui.label(format!("{:02}:00", hour.hour));
+                ui.add(
+                    egui::ProgressBar::new((hour.total() as f64 / peak) as f32)
+                        .desired_width(220.0),
+                );
+                ui.label(fmt_bytes(hour.total()));
+            });
+        }
+        ui.add_space(6.0);
+        ui.heading("Apps principales");
+        for app in &report.top_apps {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(&app.name).strong());
+                ui.add(
+                    egui::ProgressBar::new(app.fraction as f32)
+                        .desired_width(180.0)
+                        .text(format!("{:.0}%", app.fraction * 100.0)),
+                );
+                ui.label(fmt_bytes(app.total()));
+            });
+        }
+        ui.add_space(6.0);
+        for hl in &report.highlights {
+            ui.label(format!("\u{2022} {hl}"));
+        }
+        if !report.anomalies.is_empty() {
+            ui.add_space(6.0);
+            ui.heading("Anomalías");
+            for an in &report.anomalies {
+                ui.label(RichText::new(&an.title).strong());
+                ui.label(RichText::new(&an.detail).color(Color32::GRAY));
+            }
+        }
+    }
+}
+
+fn bar_row(ui: &mut egui::Ui, label: &str, percent: f64) {
+    ui.horizontal(|ui| {
+        ui.label(label);
+        ui.add(
+            egui::ProgressBar::new((percent.clamp(0.0, 100.0) / 100.0) as f32)
+                .desired_width(260.0)
+                .text(format!("{percent:.0}%")),
+        );
+    });
 }
 
 fn fmt_bytes(bytes: i64) -> String {
