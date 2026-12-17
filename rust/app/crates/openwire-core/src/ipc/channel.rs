@@ -15,18 +15,23 @@ pub struct IpcChannel<S> {
     writer: Mutex<S>,
 }
 
-impl<S: Read + Write + Clone> IpcChannel<S> {
-    pub fn new(stream: S) -> Self {
-        let reader = stream.clone();
+impl<S: Read + Write> IpcChannel<S> {
+    /// Build from two independent halves of the same duplex stream
+    /// (e.g. a File and its try_clone for pipes).
+    pub fn from_halves(reader: S, writer: S) -> Self {
         Self {
             reader: Mutex::new(reader),
-            writer: Mutex::new(stream),
+            writer: Mutex::new(writer),
         }
     }
 
     /// Raw handle of the reader half when the stream is a file (for CancelIoEx).
     pub fn reader_stream(&self) -> std::sync::MutexGuard<'_, S> {
         self.reader.lock().unwrap()
+    }
+
+    pub fn writer_stream(&self) -> std::sync::MutexGuard<'_, S> {
+        self.writer.lock().unwrap()
     }
 
     /// Serialize and send one message. Thread-safe against concurrent sends.
@@ -81,6 +86,13 @@ impl<S: Read + Write + Clone> IpcChannel<S> {
         }
         let message = deserialize_message(&payload).map_err(|e| e.to_string())?;
         Ok(Some(message))
+    }
+}
+
+impl<S: Read + Write + Clone> IpcChannel<S> {
+    pub fn new(stream: S) -> Self {
+        let reader = stream.clone();
+        Self::from_halves(reader, stream)
     }
 }
 

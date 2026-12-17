@@ -36,10 +36,17 @@ fn wide(s: &str) -> Vec<u16> {
 
 /// One PDH counter with its own query (mirrors a .NET `PerformanceCounter`:
 /// `next_value` collects then reads, so the first call primes a rate).
+/// SAFETY: each counter is used from a single sampling thread at a time;
+/// the raw PDH handles are thread-safe objects owned by the counter.
 pub struct Counter {
     query: *mut c_void,
     handle: *mut c_void,
 }
+
+unsafe impl Send for Counter {}
+unsafe impl Sync for Counter {}
+unsafe impl Send for WildcardCounter {}
+unsafe impl Sync for WildcardCounter {}
 
 impl Counter {
     pub fn new(category: &str, counter_name: &str, instance: Option<&str>) -> Option<Self> {

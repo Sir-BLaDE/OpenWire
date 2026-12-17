@@ -30,6 +30,11 @@ macro_rules! ipc_message {
                     $( Self::$variant(m) => m.correlation_id.as_deref() ),+
                 }
             }
+            pub fn set_correlation_id(&mut self, id: Option<String>) {
+                match self {
+                    $( Self::$variant(m) => m.correlation_id = id.clone() ),+
+                }
+            }
         }
 
         impl Serialize for IpcMessage {

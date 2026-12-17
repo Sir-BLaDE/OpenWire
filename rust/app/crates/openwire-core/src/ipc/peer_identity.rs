@@ -1,5 +1,4 @@
 use std::ffi::c_void;
-use std::os::windows::io::AsRawHandle;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -58,13 +57,10 @@ extern "system" {
 }
 
 /// Identity of the process at the other end of a pipe handle.
-pub fn try_get_client_process_info(pipe: &std::fs::File) -> Option<IpcPeerProcessInfo> {
+pub fn try_get_client_process_info(pipe_handle: usize) -> Option<IpcPeerProcessInfo> {
     let mut pid: u32 = 0;
     let ok = unsafe {
-        GetNamedPipeClientProcessId(
-            AsRawHandle::as_raw_handle(pipe) as *mut c_void,
-            &mut pid,
-        )
+        GetNamedPipeClientProcessId(pipe_handle as *mut c_void, &mut pid)
     };
     if ok == 0 || pid > i32::MAX as u32 {
         return None;
@@ -72,13 +68,10 @@ pub fn try_get_client_process_info(pipe: &std::fs::File) -> Option<IpcPeerProces
     try_get_process_info(pid as i64)
 }
 
-pub fn try_get_server_process_info(pipe: &std::fs::File) -> Option<IpcPeerProcessInfo> {
+pub fn try_get_server_process_info(pipe_handle: usize) -> Option<IpcPeerProcessInfo> {
     let mut pid: u32 = 0;
     let ok = unsafe {
-        GetNamedPipeServerProcessId(
-            AsRawHandle::as_raw_handle(pipe) as *mut c_void,
-            &mut pid,
-        )
+        GetNamedPipeServerProcessId(pipe_handle as *mut c_void, &mut pid)
     };
     if ok == 0 || pid > i32::MAX as u32 {
         return None;
