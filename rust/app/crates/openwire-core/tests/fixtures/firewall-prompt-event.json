@@ -1,0 +1,1 @@
+{"$type":"firewallPrompt","app":{"id":"system","name":"System","executablePath":"","publisher":"Microsoft Windows","version":"","description":"Windows kernel \u0026 system","isSigned":false},"remoteAddress":"1.2.3.4","remotePort":443}

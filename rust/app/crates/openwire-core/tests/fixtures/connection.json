@@ -1,0 +1,1 @@
+{"protocol":"Tcp","localAddress":"192.168.1.10","localPort":54321,"remoteAddress":"93.184.216.34","remotePort":443,"remoteHost":"example.com","state":"Established","processId":4242,"appId":"c:\\apps\\chrome.exe","appName":"Chrome","geo":{"countryCode":"US","countryName":"United States","city":"","isLocal":false,"hasCountry":true},"remoteDisplay":"example.com"}

@@ -1,0 +1,1 @@
+{"id":"AA:BB:CC:DD:EE:FF","name":"Router","ipAddress":"192.168.1.1","macAddress":"AA:BB:CC:DD:EE:FF","vendor":"ACME","description":"Gateway","operatingSystem":"Linux","kind":"Router","isOnline":true,"isGateway":true,"isThisDevice":false,"isNew":false,"firstSeen":"2026-01-02T03:04:05+01:00","lastSeen":"2026-01-02T04:04:05.123+01:00"}

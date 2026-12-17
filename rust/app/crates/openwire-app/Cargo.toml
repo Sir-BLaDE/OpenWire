@@ -1,0 +1,8 @@
+[package]
+name = "openwire-app"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+openwire-core = { path = "../openwire-core" }

@@ -1,0 +1,1 @@
+{"name":"Home","autoActivateOnNetwork":"ssid","networkLabel":"HomeWiFi","mode":"ClickToBlock","blockedAppIds":["legacy1"],"blockedApps":[{"appId":"app1","blockIncoming":true,"blockOutgoing":false}],"isActive":true}
