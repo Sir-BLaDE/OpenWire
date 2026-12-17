@@ -6,10 +6,13 @@ use std::time::{Duration, Instant};
 use egui::{Color32, RichText, Stroke};
 
 use openwire_core::ipc::{
-    GetGraphRequest, GetStatusRequest, HelloRequest, HelloResponse, IpcChannel, IpcMessage,
-    SubscribeLiveRequest,
+    AckAlertRequest, GetAlertsRequest, GetConnectionsRequest, GetDevicesRequest, GetGraphRequest,
+    GetStatusRequest, GetUsageRequest, HelloRequest, HelloResponse, IpcChannel, IpcMessage,
+    SubscribeLiveRequest, UsageResponse,
 };
-use openwire_core::models::{EngineStatus, GraphRange, TrafficSeries};
+use openwire_core::models::{
+    Alert, ConnectionInfo, Device, EngineStatus, GraphRange, TrafficSeries, UsageGroupBy,
+};
 use openwire_service::ipc::transport::{connect_client, PipeIo, PIPE_NAME};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +62,12 @@ struct OpenWireApp {
     hello: Option<HelloResponse>,
     status: Option<EngineStatus>,
     graph: Option<TrafficSeries>,
+    usage: Option<UsageResponse>,
+    usage_range: GraphRange,
+    usage_group: UsageGroupBy,
+    connections: Vec<ConnectionInfo>,
+    alerts: Vec<Alert>,
+    devices: Vec<Device>,
     range: GraphRange,
     down_history: VecDeque<f64>,
     up_history: VecDeque<f64>,
@@ -82,6 +91,12 @@ impl OpenWireApp {
             hello: None,
             status: None,
             graph: None,
+            usage: None,
+            usage_range: GraphRange::Day,
+            usage_group: UsageGroupBy::Apps,
+            connections: Vec::new(),
+            alerts: Vec::new(),
+            devices: Vec::new(),
             range: GraphRange::FiveMinutes,
             down_history: VecDeque::new(),
             up_history: VecDeque::new(),
@@ -114,6 +129,30 @@ impl OpenWireApp {
             range: self.range,
             app_id: None,
         }));
+        match self.tab {
+            Tab::Traffic => {
+                self.send(IpcMessage::GetConnectionsRequest(
+                    GetConnectionsRequest::default(),
+                ));
+            }
+            Tab::Usage => {
+                self.send(IpcMessage::GetUsageRequest(GetUsageRequest {
+                    correlation_id: None,
+                    range: self.usage_range,
+                    group_by: self.usage_group,
+                }));
+            }
+            Tab::Alerts => {
+                self.send(IpcMessage::GetAlertsRequest(GetAlertsRequest {
+                    correlation_id: None,
+                    limit: 200,
+                }));
+            }
+            Tab::Things => {
+                self.send(IpcMessage::GetDevicesRequest(GetDevicesRequest::default()));
+            }
+            _ => {}
+        }
     }
 
     fn drain_messages(&mut self) {
@@ -132,6 +171,25 @@ impl OpenWireApp {
             IpcMessage::StatusResponse(resp) => self.status = Some(resp.status),
             IpcMessage::StatusChangedEvent(evt) => self.status = Some(evt.status),
             IpcMessage::GraphResponse(resp) => self.graph = Some(resp.series),
+            IpcMessage::UsageResponse(resp) => self.usage = Some(resp),
+            IpcMessage::ConnectionsResponse(resp) => self.connections = resp.connections,
+            IpcMessage::AlertsResponse(resp) => self.alerts = resp.alerts,
+            IpcMessage::DevicesResponse(resp) => self.devices = resp.devices,
+            IpcMessage::AlertRaisedEvent(evt) => {
+                self.alerts.insert(0, evt.alert);
+                self.alerts.truncate(200);
+            }
+            IpcMessage::DeviceChangedEvent(evt) => {
+                if let Some(existing) = self
+                    .devices
+                    .iter_mut()
+                    .find(|d| d.id.eq_ignore_ascii_case(&evt.device.id))
+                {
+                    *existing = evt.device;
+                } else if !evt.removed {
+                    self.devices.push(evt.device);
+                }
+            }
             IpcMessage::LiveTickEvent(tick) => {
                 self.down_history.push_back(tick.download_bytes_per_sec);
                 self.up_history.push_back(tick.upload_bytes_per_sec);
@@ -224,10 +282,10 @@ impl eframe::App for OpenWireApp {
 
         egui::CentralPanel::default().show(ctx, |ui| match self.tab {
             Tab::Traffic => self.show_traffic(ui),
-            Tab::Usage => placeholder(ui, "Uso", "La tabla de uso por aplicación llega en el siguiente incremento."),
+            Tab::Usage => self.show_usage(ui),
             Tab::Firewall => placeholder(ui, "Firewall", "Perfiles y reglas del firewall llegan en el siguiente incremento."),
-            Tab::Things => placeholder(ui, "Dispositivos", "La lista de dispositivos de la LAN llega en el siguiente incremento."),
-            Tab::Alerts => placeholder(ui, "Alertas", "El registro de alertas llega en el siguiente incremento."),
+            Tab::Things => self.show_things(ui),
+            Tab::Alerts => self.show_alerts(ui),
             Tab::Analytics => placeholder(ui, "Analíticas", "Informes y anomalías llegan en el siguiente incremento."),
             Tab::Hardware => placeholder(ui, "Hardware", "CPU/memoria/GPU/disco llegan en el siguiente incremento."),
             Tab::Settings => placeholder(ui, "Ajustes", "Los ajustes llegan en el siguiente incremento."),
@@ -292,6 +350,214 @@ impl OpenWireApp {
                     .color(Color32::GRAY),
             );
         }
+        ui.add_space(12.0);
+        self.show_connections(ui);
+    }
+
+    fn show_connections(&mut self, ui: &mut egui::Ui) {
+        ui.heading(format!("Conexiones activas ({})", self.connections.len()));
+        egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+            for conn in &self.connections {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&conn.app_name).strong());
+                    ui.label(format!("{}:{}", conn.remote_display(), conn.remote_port));
+                    if conn.geo.has_country() {
+                        ui.label(&conn.geo.country_code);
+                    }
+                    ui.label(&conn.state);
+                });
+            }
+            if self.connections.is_empty() {
+                ui.label("Sin conexiones con remoto (o aún sin datos).");
+            }
+        });
+    }
+
+    fn show_usage(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.heading("Uso");
+            ui.add_space(12.0);
+            for (label, range) in [
+                ("3 h", GraphRange::ThreeHours),
+                ("Día", GraphRange::Day),
+                ("Semana", GraphRange::Week),
+                ("Mes", GraphRange::Month),
+            ] {
+                if ui.selectable_label(self.usage_range == range, label).clicked() {
+                    self.usage_range = range;
+                    self.last_poll = Instant::now() - Duration::from_secs(10);
+                }
+            }
+            ui.add_space(12.0);
+            for (label, group) in [
+                ("Apps", UsageGroupBy::Apps),
+                ("Hosts", UsageGroupBy::Hosts),
+                ("Tipos", UsageGroupBy::TrafficType),
+                ("Países", UsageGroupBy::Country),
+            ] {
+                if ui.selectable_label(self.usage_group == group, label).clicked() {
+                    self.usage_group = group;
+                    self.last_poll = Instant::now() - Duration::from_secs(10);
+                }
+            }
+        });
+        let Some(usage) = &self.usage else {
+            ui.label("Sin datos todavía.");
+            return;
+        };
+        ui.label(format!(
+            "Total ↓ {} · ↑ {}",
+            fmt_bytes(usage.total_bytes_in),
+            fmt_bytes(usage.total_bytes_out)
+        ));
+        egui::ScrollArea::vertical().show(ui, |ui| match self.usage_group {
+            UsageGroupBy::Apps => {
+                for app in &usage.apps {
+                    ui.horizontal(|ui| {
+                        let name = if app.app.name.is_empty() {
+                            &app.app.id
+                        } else {
+                            &app.app.name
+                        };
+                        ui.label(RichText::new(name).strong());
+                        if app.is_active {
+                            ui.label(RichText::new("●").color(Color32::from_rgb(90, 200, 120)));
+                        }
+                        ui.label(format!("↓ {}", fmt_bytes(app.bytes_in)));
+                        ui.label(format!("↑ {}", fmt_bytes(app.bytes_out)));
+                        ui.label(fmt_rate(app.down_rate + app.up_rate));
+                        ui.label(format!("{:?}", app.firewall_status));
+                        if let Some(rep) = &app.reputation {
+                            ui.label(format!("{:?} ({}/{})", rep.state, rep.malicious, rep.total));
+                        }
+                    });
+                }
+                if usage.apps.is_empty() {
+                    ui.label("Sin aplicaciones con tráfico en el rango.");
+                }
+            }
+            UsageGroupBy::Hosts => {
+                for host in &usage.hosts {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(&host.host).strong());
+                        ui.label(format!("↓ {} ↑ {}", fmt_bytes(host.bytes_in), fmt_bytes(host.bytes_out)));
+                        if host.geo.has_country() {
+                            ui.label(&host.geo.country_code);
+                        }
+                    });
+                }
+            }
+            UsageGroupBy::TrafficType => {
+                for t in &usage.types {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(&t.type_name).strong());
+                        ui.label(format!("{:.0}%", t.fraction * 100.0));
+                        ui.label(format!("↓ {} ↑ {}", fmt_bytes(t.bytes_in), fmt_bytes(t.bytes_out)));
+                    });
+                }
+            }
+            UsageGroupBy::Country => {
+                for c in &usage.countries {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(c.display_name()).strong());
+                        ui.label(format!("{:.0}%", c.fraction * 100.0));
+                        ui.label(fmt_bytes(c.total()));
+                    });
+                }
+            }
+        });
+    }
+
+    fn show_alerts(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.heading("Alertas");
+            ui.add_space(12.0);
+            if ui.button("Marcar todas como leídas").clicked() {
+                self.send(IpcMessage::AckAlertRequest(AckAlertRequest {
+                    correlation_id: None,
+                    alert_id: 0,
+                    all: true,
+                }));
+                self.last_poll = Instant::now() - Duration::from_secs(10);
+            }
+        });
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for alert in self.alerts.clone() {
+                ui.horizontal(|ui| {
+                    if !alert.acknowledged {
+                        if ui.button("✓").clicked() {
+                            self.send(IpcMessage::AckAlertRequest(AckAlertRequest {
+                                correlation_id: None,
+                                alert_id: alert.id,
+                                all: false,
+                            }));
+                            self.last_poll = Instant::now() - Duration::from_secs(10);
+                        }
+                    }
+                    let sev_color = match alert.severity {
+                        openwire_core::models::AlertSeverity::Critical => {
+                            Color32::from_rgb(240, 100, 90)
+                        }
+                        openwire_core::models::AlertSeverity::Warning => {
+                            Color32::from_rgb(240, 190, 90)
+                        }
+                        openwire_core::models::AlertSeverity::Info => {
+                            Color32::from_rgb(120, 180, 255)
+                        }
+                    };
+                    ui.label(RichText::new(format!("{:?}", alert.severity)).color(sev_color));
+                    ui.label(RichText::new(&alert.title).strong());
+                    ui.label(alert.time.format("%H:%M:%S").to_string());
+                });
+                ui.label(RichText::new(&alert.message).color(Color32::GRAY));
+                ui.separator();
+            }
+            if self.alerts.is_empty() {
+                ui.label("Sin alertas.");
+            }
+        });
+    }
+
+    fn show_things(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.heading("Dispositivos");
+            ui.add_space(12.0);
+            if ui.button("Reescanear LAN").clicked() {
+                self.send(IpcMessage::GetDevicesRequest(GetDevicesRequest {
+                    correlation_id: None,
+                    rescan: true,
+                }));
+            }
+        });
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for device in &self.devices {
+                ui.horizontal(|ui| {
+                    let dot = if device.is_online { "●" } else { "○" };
+                    let color = if device.is_online {
+                        Color32::from_rgb(90, 200, 120)
+                    } else {
+                        Color32::GRAY
+                    };
+                    ui.label(RichText::new(dot).color(color));
+                    ui.label(RichText::new(&device.name).strong());
+                    ui.label(&device.ip_address);
+                    ui.label(&device.mac_address);
+                    if !device.vendor.is_empty() {
+                        ui.label(&device.vendor);
+                    }
+                    ui.label(format!("{:?}", device.kind));
+                    if device.is_gateway {
+                        ui.label("(gateway)");
+                    }
+                    if device.is_this_device {
+                        ui.label("(este equipo)");
+                    }
+                });
+            }
+            if self.devices.is_empty() {
+                ui.label("Escaneando la red local…");
+            }
+        });
     }
 }
 
