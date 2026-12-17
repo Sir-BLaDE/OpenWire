@@ -1,3 +1,5 @@
+#![windows_subsystem = "windows"]
+
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};

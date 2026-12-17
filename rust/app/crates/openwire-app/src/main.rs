@@ -1,3 +1,5 @@
+#![windows_subsystem = "windows"]
+
 use std::collections::VecDeque;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
@@ -429,7 +431,7 @@ fn autostart_configure(enabled: bool) -> (bool, Option<String>) {
     (actual, None)
 }
 
-fn make_tray_icon() -> Icon {
+fn tray_rgba() -> (Vec<u8>, u32, u32) {
     // 32x32 transparent canvas with an orange ring + center dot (drawn at runtime, like the C# glyph).
     let size = 32u32;
     let mut rgba = vec![0u8; (size * size * 4) as usize];
@@ -449,7 +451,12 @@ fn make_tray_icon() -> Icon {
             }
         }
     }
-    Icon::from_rgba(rgba, size, size).unwrap_or_else(|_| {
+    (rgba, size, size)
+}
+
+fn make_tray_icon() -> Icon {
+    let (rgba, width, height) = tray_rgba();
+    Icon::from_rgba(rgba, width, height).unwrap_or_else(|_| {
         Icon::from_rgba(vec![240, 140, 40, 255], 1, 1).expect("1x1 icon")
     })
 }
@@ -547,10 +554,13 @@ fn try_launch_engine() {
     let Some(dir) = exe.parent() else {
         return;
     };
-    let service = dir.join("openwire-service.exe");
-    if !service.exists() {
+    let service = ["OpenWire.Service.exe", "openwire-service.exe"]
+        .iter()
+        .map(|name| dir.join(name))
+        .find(|candidate| candidate.exists());
+    let Some(service) = service else {
         return;
-    }
+    };
     let pid = std::process::id().to_string();
     let mut cmd = std::process::Command::new(service);
     cmd.arg("--parent-app")
@@ -1758,9 +1768,15 @@ fn draw_series(ui: &egui::Ui, rect: egui::Rect, app: &OpenWireApp) {
 }
 
 fn main() -> eframe::Result<()> {
+    let (pixels, width, height) = tray_rgba();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1240.0, 820.0])
+            .with_icon(egui::IconData {
+                rgba: pixels,
+                width,
+                height,
+            })
             .with_title("OpenWire"),
         ..Default::default()
     };
