@@ -11,3 +11,4 @@ openwire-core = { path = "../openwire-core" }
 openwire-service = { path = "../openwire-service" }
 eframe = "0.32"
 egui = "0.32"
+tray-icon = "0.22"

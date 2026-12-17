@@ -28,6 +28,18 @@ struct FirewallPrompt {
 }
 use openwire_service::ipc::transport::{connect_client, PipeIo, PIPE_NAME};
 
+use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+
+// NOTE: balloon notifications are not wired yet - tray-icon 0.22 exposes no
+// notification API and its internal NotifyIcon uid is not accessible, so
+// alerts currently surface in-app (and via the tray tooltip/state changes).
+struct TrayHandles {
+    icon: TrayIcon,
+    resume_item: MenuItem,
+    lift_item: MenuItem,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tab {
     Traffic,
@@ -91,6 +103,12 @@ struct OpenWireApp {
     prompt_remember: bool,
     renaming_device: Option<String>,
     rename_text: String,
+    tray: Option<TrayHandles>,
+    exiting: bool,
+    snoozed_until: Option<Instant>,
+    tray_lift_shown: bool,
+    minimize_to_tray_cached: bool,
+    notify_cached: bool,
     graph_app_filter: String,
     autostart_error: Option<String>,
     quota_app_id: String,
@@ -142,6 +160,12 @@ impl OpenWireApp {
             prompt_remember: true,
             renaming_device: None,
             rename_text: String::new(),
+            tray: build_tray(),
+            exiting: false,
+            snoozed_until: None,
+            tray_lift_shown: false,
+            minimize_to_tray_cached: true,
+            notify_cached: true,
             graph_app_filter: String::new(),
             autostart_error: None,
             quota_app_id: String::new(),
@@ -294,6 +318,8 @@ impl OpenWireApp {
             IpcMessage::FirewallResponse(resp) => self.firewall = Some(resp),
             IpcMessage::StorageInfoResponse(resp) => self.storage = Some(resp.storage),
             IpcMessage::SettingsResponse(resp) => {
+                self.minimize_to_tray_cached = resp.settings.minimize_to_tray;
+                self.notify_cached = resp.settings.show_desktop_notifications;
                 if self.settings_edit.is_none() {
                     let mut settings = resp.settings;
                     settings.launch_on_startup = autostart_is_enabled();
@@ -386,6 +412,78 @@ fn autostart_configure(enabled: bool) -> (bool, Option<String>) {
     (actual, None)
 }
 
+fn make_tray_icon() -> Icon {
+    // 32x32 transparent canvas with an orange ring + center dot (drawn at runtime, like the C# glyph).
+    let size = 32u32;
+    let mut rgba = vec![0u8; (size * size * 4) as usize];
+    for y in 0..size {
+        for x in 0..size {
+            let dx = x as f64 - 15.5;
+            let dy = y as f64 - 15.5;
+            let dist = (dx * dx + dy * dy).sqrt();
+            let on_ring = (9.0..13.5).contains(&dist);
+            let on_dot = dist < 3.5;
+            if on_ring || on_dot {
+                let i = ((y * size + x) * 4) as usize;
+                rgba[i] = 240;
+                rgba[i + 1] = 140;
+                rgba[i + 2] = 40;
+                rgba[i + 3] = 255;
+            }
+        }
+    }
+    Icon::from_rgba(rgba, size, size).unwrap_or_else(|_| {
+        Icon::from_rgba(vec![240, 140, 40, 255], 1, 1).expect("1x1 icon")
+    })
+}
+
+fn build_tray() -> Option<TrayHandles> {
+    let menu = Menu::new();
+    let open = MenuItem::with_id("ow-open", "Abrir OpenWire", true, None);
+    let snooze_menu = Submenu::new("Silenciar notificaciones", true);
+    let _ = snooze_menu.append(&MenuItem::with_id("ow-snooze-30m", "30 min", true, None));
+    let _ = snooze_menu.append(&MenuItem::with_id("ow-snooze-1h", "1 hora", true, None));
+    let _ = snooze_menu.append(&MenuItem::with_id("ow-snooze-8h", "8 horas", true, None));
+    let resume = MenuItem::with_id("ow-resume", "Reanudar notificaciones", false, None);
+    let panic_menu = Submenu::new("Lockdown temporal", true);
+    let _ = panic_menu.append(&MenuItem::with_id("ow-panic-15m", "15 min", true, None));
+    let _ = panic_menu.append(&MenuItem::with_id("ow-panic-1h", "1 hora", true, None));
+    let _ = panic_menu.append(&MenuItem::with_id("ow-panic-until", "Hasta levantar", true, None));
+    let lift = MenuItem::with_id("ow-lift", "Levantar lockdown", false, None);
+    let exit = MenuItem::with_id("ow-exit", "Salir", true, None);
+    for item in [
+        &open as &dyn tray_icon::menu::IsMenuItem,
+        &PredefinedMenuItem::separator(),
+        &snooze_menu,
+        &resume,
+        &panic_menu,
+        &lift,
+        &PredefinedMenuItem::separator(),
+        &exit,
+    ] {
+        if let Err(ex) = menu.append(item) {
+            eprintln!("[Tray] menu append failed: {ex}");
+        }
+    }
+    match TrayIconBuilder::new()
+        .with_menu(Box::new(menu))
+        .with_icon(make_tray_icon())
+        .with_tooltip("OpenWire")
+        .with_menu_on_left_click(false)
+        .build()
+    {
+        Ok(icon) => Some(TrayHandles {
+            icon,
+            resume_item: resume,
+            lift_item: lift,
+        }),
+        Err(ex) => {
+            eprintln!("[Tray] creation failed: {ex}");
+            None
+        }
+    }
+}
+
 fn try_launch_engine() {
     use std::os::windows::process::CommandExt;
     let Ok(exe) = std::env::current_exe() else {
@@ -451,6 +549,108 @@ fn connection_loop(tx: Sender<IpcMessage>, channel_tx: Sender<Arc<IpcChannel<Pip
     }
 }
 
+impl OpenWireApp {
+    fn handle_tray(&mut self, ctx: &egui::Context) {
+        // Snooze expiry.
+        if let Some(until) = self.snoozed_until {
+            if Instant::now() >= until {
+                self.resume_notifications();
+            }
+        }
+        if self.tray.is_none() {
+            return;
+        }
+        // Icon clicks: left click (up) / double click opens the window.
+        let tray_receiver = TrayIconEvent::receiver();
+        while let Ok(event) = tray_receiver.try_recv() {
+            let open = match &event {
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } => true,
+                TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
+                } => true,
+                _ => false,
+            };
+            if open {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            }
+        }
+        // Menu actions.
+        let menu_receiver = MenuEvent::receiver();
+        while let Ok(event) = menu_receiver.try_recv() {
+            match event.id().as_ref() {
+                "ow-open" => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                "ow-exit" => {
+                    self.exiting = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                "ow-snooze-30m" => self.snooze(Duration::from_secs(30 * 60)),
+                "ow-snooze-1h" => self.snooze(Duration::from_secs(3600)),
+                "ow-snooze-8h" => self.snooze(Duration::from_secs(8 * 3600)),
+                "ow-resume" => self.resume_notifications(),
+                "ow-panic-15m" => self.set_lockdown_command(true, 900),
+                "ow-panic-1h" => self.set_lockdown_command(true, 3600),
+                "ow-panic-until" => self.set_lockdown_command(true, 0),
+                "ow-lift" => self.set_lockdown_command(false, 0),
+                _ => {}
+            }
+        }
+        // Keep the lift item in sync with engine lockdown state.
+        let locked = self
+            .status
+            .as_ref()
+            .map(|s| s.lockdown_active)
+            .unwrap_or(false);
+        if locked != self.tray_lift_shown {
+            self.tray_lift_shown = locked;
+            if let Some(tray) = &self.tray {
+                tray.lift_item.set_enabled(locked);
+            }
+        }
+        // Close-to-tray.
+        if self.tray.is_some() && self.minimize_to_tray_cached && !self.exiting {
+            let close_requested = ctx.input(|i| i.viewport().close_requested());
+            if close_requested {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            }
+        }
+    }
+
+    fn snooze(&mut self, duration: Duration) {
+        self.snoozed_until = Some(Instant::now() + duration);
+        if let Some(tray) = &self.tray {
+            tray.resume_item.set_enabled(true);
+            let _ = tray.icon.set_tooltip(Some("OpenWire (notificaciones silenciadas)"));
+        }
+    }
+
+    fn resume_notifications(&mut self) {
+        self.snoozed_until = None;
+        if let Some(tray) = &self.tray {
+            tray.resume_item.set_enabled(false);
+            let _ = tray.icon.set_tooltip(Some("OpenWire"));
+        }
+    }
+
+    fn set_lockdown_command(&mut self, on: bool, duration_seconds: i64) {
+        self.send(IpcMessage::SetLockdownRequest(SetLockdownRequest {
+            correlation_id: None,
+            on,
+            duration_seconds,
+        }));
+        self.last_poll = Instant::now() - Duration::from_secs(10);
+    }
+}
+
 impl eframe::App for OpenWireApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.drain_messages();
@@ -465,6 +665,7 @@ impl eframe::App for OpenWireApp {
         } else {
             ctx.set_visuals(egui::Visuals::dark());
         }
+        self.handle_tray(ctx);
         ctx.request_repaint_after(Duration::from_millis(250));
 
         egui::SidePanel::left("nav")
@@ -1338,6 +1539,8 @@ impl OpenWireApp {
         if save_clicked {
             if let Some(settings) = self.settings_edit.clone() {
                 let launch = settings.launch_on_startup;
+                self.minimize_to_tray_cached = settings.minimize_to_tray;
+                self.notify_cached = settings.show_desktop_notifications;
                 self.send(IpcMessage::SetSettingsRequest(SetSettingsRequest {
                     correlation_id: None,
                     settings,
