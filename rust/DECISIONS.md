@@ -19,9 +19,9 @@ Decision: Replicate those semantics in Rust (decimal-string formatting; per-char
 Consequences: Ports can be larger than the C# (size gate) - fold repeated code instead of dropping behavior.
 
 ## ADR-004: Desktop UI framework
-Status: proposed (pending user decision, blocks wave 4 only)
+Status: accepted (2026-12-17, user chose egui; waves 0-3 closed beforehand)
 Context: The WPF UI (26 XAML files, custom controls, themes, tray, graphs) must be rewritten in Rust; rust-anything cannot port XAML. Candidates: egui (immediate-mode, excellent graphs/dashboards, single native binary, fastest to write), iced, Slint (declarative, closest to XAML), Tauri (web UI + Rust backend, heaviest).
-Decision: PROPOSED egui for the GlassWire-style dashboard/graphs and single-binary distribution. Not yet accepted.
+Decision: egui for the GlassWire-style dashboard/graphs and single-binary distribution (accepted 2026-12-17).
 Consequences: Waves 1-3 (Core/Service) do not depend on this; the App rewrite starts after the engine speaks the same IPC.
 
 ## ADR-005: Keep wire and on-disk formats compatible
