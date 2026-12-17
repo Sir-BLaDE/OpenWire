@@ -7,21 +7,26 @@ pub const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
 
 /// Wraps a duplex byte stream (a named-pipe connection) and exchanges
 /// length-prefixed UTF-8 JSON messages. Reads and writes are each internally
-/// serialized so a channel may be shared between a request/response loop and
-/// a background event pump. Port of `IpcChannel.cs`.
+/// serialized (separate locks, like the C# write semaphore) so a channel may
+/// be shared between a request/response loop and a background event pump
+/// without a blocking read starving the writer. Port of `IpcChannel.cs`.
 pub struct IpcChannel<S> {
-    stream: Mutex<S>,
+    reader: Mutex<S>,
+    writer: Mutex<S>,
 }
 
-impl<S: Read + Write> IpcChannel<S> {
+impl<S: Read + Write + Clone> IpcChannel<S> {
     pub fn new(stream: S) -> Self {
+        let reader = stream.clone();
         Self {
-            stream: Mutex::new(stream),
+            reader: Mutex::new(reader),
+            writer: Mutex::new(stream),
         }
     }
 
-    pub fn stream_mut(&self) -> std::sync::MutexGuard<'_, S> {
-        self.stream.lock().unwrap()
+    /// Raw handle of the reader half when the stream is a file (for CancelIoEx).
+    pub fn reader_stream(&self) -> std::sync::MutexGuard<'_, S> {
+        self.reader.lock().unwrap()
     }
 
     /// Serialize and send one message. Thread-safe against concurrent sends.
@@ -33,7 +38,7 @@ impl<S: Read + Write> IpcChannel<S> {
                 "IPC message is outside the 1..{MAX_MESSAGE_BYTES} byte limit."
             ));
         }
-        let mut stream = self.stream.lock().unwrap();
+        let mut stream = self.writer.lock().unwrap();
         let prefix = (payload.len() as i32).to_le_bytes();
         stream.write_all(&prefix).map_err(|e| e.to_string())?;
         stream.write_all(payload).map_err(|e| e.to_string())?;
@@ -42,7 +47,7 @@ impl<S: Read + Write> IpcChannel<S> {
 
     /// Read the next framed message, or None on clean end-of-stream.
     pub fn receive(&self) -> Result<Option<IpcMessage>, String> {
-        let mut stream = self.stream.lock().unwrap();
+        let mut stream = self.reader.lock().unwrap();
         let mut prefix = [0u8; 4];
         let mut offset = 0;
         while offset < 4 {

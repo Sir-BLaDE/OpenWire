@@ -1,5 +1,6 @@
 pub mod channel;
 pub mod events;
+pub mod peer_identity;
 pub mod requests;
 pub mod responses;
 
