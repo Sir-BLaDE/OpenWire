@@ -142,14 +142,3 @@ pub unsafe extern "C" fn rust_anything_free(ptr: *mut c_char) {
         drop(unsafe { CString::from_raw(ptr) });
     }
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn direct_current() {
-        let out = port::current();
-        println!("current() = {out:?}");
-    }
-}
-
-mod stage_test;

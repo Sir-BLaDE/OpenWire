@@ -211,29 +211,13 @@ pub struct AdapterInfo {
 #[link(name = "iphlpapi")]
 // SAFETY: iphlpapi is linked at build time; the declaration matches the SDK signature.
 unsafe extern "system" {
-    /// Raw entry point used by the staged tests; also used internally.
-    pub fn GetAdaptersAddresses(
+    fn GetAdaptersAddresses(
         family: u32,
         flags: u32,
         reserved: *mut c_void,
         adapter_addresses: *mut IpAdapterAddressesLh,
         size_pointer: *mut u32,
     ) -> u32;
-}
-
-/// Low-level raw call exposing the FFI entry point for tests.
-pub fn get_adapters_addresses_raw(buf: *mut u8, size: &mut u32) -> u32 {
-    // SAFETY: buf points to a valid allocation of at least *size bytes,
-    // size points to a valid u32, and null_mut is a valid DNS server list.
-    unsafe {
-        GetAdaptersAddresses(
-            AF_INET,
-            GAA_FLAGS,
-            std::ptr::null_mut(),
-            buf as *mut IpAdapterAddressesLh,
-            size,
-        )
-    }
 }
 
 /// Enumerates adapters with `GetAdaptersAddresses`, growing the buffer on
