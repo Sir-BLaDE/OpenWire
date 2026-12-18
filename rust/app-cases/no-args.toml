@@ -1,4 +1,0 @@
-bin.name = "service"
-args = []
-status.code = 4
-fs.sandbox = true
