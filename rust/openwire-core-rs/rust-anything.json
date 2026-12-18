@@ -1,0 +1,65 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/OpenWire.Service/Engine/",
+  "language": "csharp",
+  "kind": "ffi",
+  "crate_name": "engine-rs",
+  "exports": [
+    {
+      "name": "Current",
+      "file": "src/OpenWire.Service/Engine/NetworkIdentity.cs",
+      "line": 26,
+      "params": [],
+      "returns": "{ Name: string; Fingerprint: string }",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "NetworkInfo",
+      "prototype": "OpenWire.Service.Engine.NetworkIdentity.Current()"
+    },
+    {
+      "name": "Classify",
+      "file": "src/OpenWire.Service/Engine/TrafficClassifier.cs",
+      "line": 7,
+      "params": [
+        {
+          "name": "port",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "string",
+      "prototype": "OpenWire.Service.Engine.TrafficClassifier.Classify(int port)"
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Detect",
+      "file": "src/OpenWire.Service/Engine/AnomalyDetector.cs",
+      "line": 47,
+      "reason": "`AppUsage.FirstSeen` uses the type `DateTimeOffset`"
+    },
+    {
+      "name": "HasRemotePeer",
+      "file": "src/OpenWire.Service/Engine/ConnectionEnumerator.cs",
+      "line": 43,
+      "reason": "`ConnectionInfo.Protocol` uses the type `TransportProtocol`"
+    },
+    {
+      "name": "IsLocalAddress",
+      "file": "src/OpenWire.Service/Engine/ConnectionEnumerator.cs",
+      "line": 51,
+      "reason": "overloaded: one name, several signatures"
+    }
+  ]
+}

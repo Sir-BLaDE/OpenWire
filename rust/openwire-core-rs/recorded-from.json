@@ -1,0 +1,54 @@
+{
+  "unit": "src/OpenWire.Service/Engine/",
+  "files": 20,
+  "fingerprint": "005a0f03e7bae812",
+  "file_sha256": {
+    "src/OpenWire.Service/Engine/AlertEngine.cs": "47aa78abe7fe2933541d419e922ddb52a43888648cb74c927a371525cc8dacf4",
+    "src/OpenWire.Service/Engine/AnomalyDetector.cs": "49abff7ba6155e9798b818d88da1610fd1c2e3a7e96fd362806a1586a39ad9f4",
+    "src/OpenWire.Service/Engine/BlocklistService.cs": "82487972ac905a4d6899f9bc84f3f10d82ca65bb73cf96417f6ff21291ee560f",
+    "src/OpenWire.Service/Engine/ConnectionEnumerator.cs": "5af972b2686f0570393e1a9c290d42fa2bfb977ae10258f20f2f42734cb0706e",
+    "src/OpenWire.Service/Engine/DeviceScanner.cs": "beb2b78c8837ccdb42b62b1dc7ba1e63f72b8d8f371b568402ea82425e1b1a29",
+    "src/OpenWire.Service/Engine/DnsResolver.cs": "70daa920db6151582d63d3aa3969d645cb0949f775e50e6b15ef4d61c1324213",
+    "src/OpenWire.Service/Engine/EtwNetworkMonitor.cs": "0d0c128d1c80e9358e52258e7583bc1d2d6df72af85c5b61c43632a7698dc236",
+    "src/OpenWire.Service/Engine/GeoIpResolver.cs": "2fb4a36bdea88e375af0a33dfa15b5abc431c247718cbc4430cfc578d3a693f2",
+    "src/OpenWire.Service/Engine/GeoIpUpdater.cs": "b8ba74c1982edb4b73d7fe1e73b2e3413fae499410123030b55dee8ba90a68ce",
+    "src/OpenWire.Service/Engine/HardwareInventory.cs": "dd84fd84c71cea1316ce7b7478c3a785887b743f10ea83855b9d9cc103b77fc8",
+    "src/OpenWire.Service/Engine/HardwareMonitor.cs": "cbb8f982c77cb285507d36c65ca7231912002937ca5210bb91743efeb51ca294",
+    "src/OpenWire.Service/Engine/IntegrityMonitor.cs": "ed8081c17e1da5f8cbe75140b91a26fdd88394b2305ebcfee099f5b720d24939",
+    "src/OpenWire.Service/Engine/InterfaceTrafficMonitor.cs": "aa81b922685ed28efb32ba595aa3761a4d63d418df2fd739c088ee3ddd4e9cdb",
+    "src/OpenWire.Service/Engine/MonitorEngine.cs": "d3d1221eb582164c73f29db0f9cb7438ca6738ec50d465c57ba3184b5f583514",
+    "src/OpenWire.Service/Engine/NetworkIdentity.cs": "5e3f03e145a40027ac09f5832331dcb67d5718c0d7ee29b4fe19f16a74cb3a82",
+    "src/OpenWire.Service/Engine/OuiDatabase.cs": "c7d461d3a161ef33fac763277d4f4c9da4d32df69c552afad53d5fbf5068cd97",
+    "src/OpenWire.Service/Engine/ProcessResolver.cs": "83e63dd4d69e186c59d938d048dbc88d4c2978a2feb1d4462dddf37e12fdb2e1",
+    "src/OpenWire.Service/Engine/ProcessResourceMonitor.cs": "f9bb0e74613ae7cf6956e61785afa91e0e1c49ff9dbb9d4e25e74a3920cd021c",
+    "src/OpenWire.Service/Engine/ReputationService.cs": "23a44e317b3550a7d3960d0b90bd4d6eeca45d08530feae7bd7d46456387f3a3",
+    "src/OpenWire.Service/Engine/TrafficClassifier.cs": "33eb4b58b4c2209b652aedfc0a912a1208277076452783302372f445e3a79109"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 13,
+  "cases_hash": "4265824cb68eb9dc",
+  "generated": 18,
+  "dropped": 0,
+  "inapplicable": 5,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "dotnet",
+    "version": "10.0.405"
+  }
+}
